@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
-import { sampleMenus } from './catalog-sample'
+import { fetchMenu, fetchMenus, NotFoundError } from './api'
+import { track } from './tracking'
 
 // Project format is "Rp25.000" (no space); Intl's IDR currency style would print "Rp 25.000".
 const rupiah = { format: amount => `Rp${amount.toLocaleString('id-ID')}` }
-const categories = [...new Set(sampleMenus.map(({ category }) => category))]
 const whatsappNumber = import.meta.env.VITE_WA_NUMBER?.trim()
 const hasWhatsappNumber = /^62\d{7,13}$/.test(whatsappNumber ?? '')
 const INSTAGRAM_URL = 'https://www.instagram.com/djajan.idn/'
@@ -12,6 +12,25 @@ const INSTAGRAM_URL = 'https://www.instagram.com/djajan.idn/'
 // Backend stores categories in lower case ("mac & cheese"); show them capitalized.
 function formatCategory(category) {
   return category.replace(/(^|\s)\S/g, letter => letter.toUpperCase())
+}
+
+// Loads data once per `key`; `retry` reloads after an error. A result belongs to the request that produced it,
+// so a new key or a retry shows "loading" until its own answer arrives.
+function useLoad(load, key) {
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState(null)
+  const requestKey = `${key}#${attempt}`
+
+  useEffect(() => {
+    let active = true
+    load()
+      .then(data => active && setResult({ requestKey, status: 'success', data }))
+      .catch(error => active && setResult({ requestKey, status: 'error', error }))
+    return () => { active = false }
+  }, [load, requestKey])
+
+  const state = result?.requestKey === requestKey ? result : { status: 'loading' }
+  return { ...state, retry: () => setAttempt(n => n + 1) }
 }
 
 function OrderLink({ menu, compact = false }) {
@@ -22,9 +41,22 @@ function OrderLink({ menu, compact = false }) {
   if (!hasWhatsappNumber) return <p className="text-sm">Pemesanan via WhatsApp belum tersedia.</p>
 
   return (
-    <a className={compact ? 'menu-order' : 'action justify-center text-center'} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`}>
+    <a
+      className={compact ? 'menu-order' : 'action justify-center text-center'}
+      href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`}
+      onClick={() => track('wa_click', menu?.id ?? null)}
+    >
       Pesan via WhatsApp{compact && <span aria-hidden="true"> →</span>}
     </a>
+  )
+}
+
+function LoadError({ onRetry }) {
+  return (
+    <div className="rounded-2xl bg-white p-6" role="alert">
+      <p className="font-bold">Menu belum bisa dimuat. Cek koneksi internet kamu, lalu coba lagi.</p>
+      <button className="action mt-4" type="button" onClick={onRetry}>Coba lagi</button>
+    </div>
   )
 }
 
@@ -57,9 +89,30 @@ function MenuCard({ menu }) {
   )
 }
 
+function MenuGridSkeleton() {
+  return (
+    <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8" aria-busy="true" aria-label="Memuat menu">
+      {[0, 1, 2, 3].map(i => (
+        <li key={i} className="animate-pulse">
+          <div className="aspect-4/3 rounded-2xl bg-accent/60" />
+          <div className="mt-4 h-5 w-2/3 rounded bg-accent/60" />
+          <div className="mt-3 h-4 w-1/3 rounded bg-accent/60" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Home() {
+  const menus = useLoad(fetchMenus, 'home')
   const [category, setCategory] = useState('')
-  const menus = sampleMenus.filter(menu => !category || menu.category === category)
+
+  useEffect(() => { track('page_view') }, [])
+
+  const list = menus.status === 'success' ? menus.data : []
+  const categories = [...new Set(list.map(menu => menu.category))]
+  const shown = list.filter(menu => !category || menu.category === category)
+  const cheapest = list.length > 0 ? Math.min(...list.map(menu => menu.price)) : null
 
   return (
     <main>
@@ -68,7 +121,9 @@ function Home() {
           <div>
             <p className="mb-3 font-bold uppercase tracking-widest">DJAJAN · Surabaya</p>
             <h1 className="text-5xl font-black leading-none tracking-tight sm:text-7xl">Mac &amp;<br />Cheese</h1>
-            <p className="mt-4 text-lg font-semibold">Creamy, cheesy, bikin happy. Mulai {rupiah.format(Math.min(...sampleMenus.map(menu => menu.price)))}.</p>
+            <p className="mt-4 text-lg font-semibold">
+              Creamy, cheesy, bikin happy.{cheapest !== null && ` Mulai ${rupiah.format(cheapest)}.`}
+            </p>
             <a className="action mt-6" href="#menu">Lihat menu</a>
           </div>
           {/* TODO(FS-2): ganti dengan foto menu setelah ada izin owner. */}
@@ -80,6 +135,11 @@ function Home() {
       <section className="py-10 sm:py-14" id="menu" aria-labelledby="menu-title">
         <div className="frame">
           <h2 id="menu-title" className="text-3xl font-black sm:text-4xl">Pilih Mac favoritmu</h2>
+          {menus.status === 'loading' && <MenuGridSkeleton />}
+          {menus.status === 'error' && <div className="mt-6"><LoadError onRetry={menus.retry} /></div>}
+          {menus.status === 'success' && list.length === 0 && (
+            <p className="mt-6 font-semibold">Menu lagi disiapkan. Cek lagi sebentar ya!</p>
+          )}
           {/* One category means nothing to filter; the chips come back when owner adds another. */}
           {categories.length > 1 && (
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filter kategori">
@@ -90,9 +150,11 @@ function Home() {
               ))}
             </div>
           )}
-          <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8">
-            {menus.map(menu => <MenuCard key={menu.slug} menu={menu} />)}
-          </ul>
+          {shown.length > 0 && (
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8">
+              {shown.map(menu => <MenuCard key={menu.id} menu={menu} />)}
+            </ul>
+          )}
           <p className="mt-8 text-sm font-semibold">Menu lain lagi dalam pengembangan. Pantau terus ya! 💛</p>
         </div>
       </section>
@@ -102,22 +164,33 @@ function Home() {
 
 function MenuDetail() {
   const { slug } = useParams()
-  const menu = sampleMenus.find(item => item.slug === slug)
-  if (!menu) return <NotFound />
+  const loadMenu = useCallback(() => fetchMenu(slug), [slug])
+  const menu = useLoad(loadMenu, slug)
+
+  const menuId = menu.status === 'success' ? menu.data.id : null
+  useEffect(() => { if (menuId) track('menu_view', menuId) }, [menuId])
+
+  if (menu.status === 'error' && menu.error instanceof NotFoundError) return <NotFound />
 
   return (
     <main className="frame py-8">
       <Link className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" to="/">Kembali ke katalog</Link>
-      <article className="mt-4 grid gap-6 rounded-2xl bg-white p-6 md:grid-cols-2">
-        <MenuPhoto menu={menu} large />
-        <div>
-          <p className="font-semibold">{formatCategory(menu.category)}</p>
-          <h1 className="my-3 text-3xl font-black sm:text-4xl">{menu.name}</h1>
-          <p className="price mb-4 text-2xl">{rupiah.format(menu.price)}</p>
-          <p className="mb-6">{menu.description}</p>
-          <OrderLink menu={menu} />
-        </div>
-      </article>
+      {menu.status === 'loading' && <div className="mt-4 h-80 animate-pulse rounded-2xl bg-white" aria-busy="true" aria-label="Memuat menu" />}
+      {menu.status === 'error' && <div className="mt-4"><LoadError onRetry={menu.retry} /></div>}
+      {menu.status === 'success' && (
+        <article className="mt-4 grid gap-6 rounded-2xl bg-white p-6 md:grid-cols-2">
+          <MenuPhoto menu={menu.data} large />
+          <div>
+            <p className="font-semibold">{formatCategory(menu.data.category)}</p>
+            <h1 className="my-3 text-3xl font-black sm:text-4xl">{menu.data.name}</h1>
+            <p className="price mb-4 text-2xl">{rupiah.format(menu.data.price)}</p>
+            <p className="mb-6">{menu.data.description}</p>
+            {menu.data.is_available
+              ? <OrderLink menu={menu.data} />
+              : <p className="font-bold">Menu ini lagi habis. Cek menu lain dulu ya!</p>}
+          </div>
+        </article>
+      )}
     </main>
   )
 }

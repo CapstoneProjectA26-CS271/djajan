@@ -19,7 +19,7 @@ Base URL: `/api`. Kontrak antar frontend, backend, dan tim Data/AI. Versi OpenAP
 | GET | `/health/db` | Cek koneksi database (`select 1`): `200 { status: "ok" }` atau `503 { status: "error", message }` |
 | GET | `/api/menus?category=` | Daftar menu tersedia (tidak termasuk yang dihapus) → `{ menus: [...] }`, urut kategori lalu nama |
 | GET | `/api/menus/:slug` | Detail satu menu → `{ menu }`. Menu yang sedang habis tetap dikembalikan (`is_available: false`); yang dihapus → 404 |
-| POST | `/api/events` | Catat event pengunjung. Rate limit per IP + session |
+| POST | `/api/events` | Catat event pengunjung → `201`. Rate limit 60/menit per IP dan 30/menit per `session_id` |
 
 `POST /api/events` body:
 ```json
@@ -31,6 +31,17 @@ Base URL: `/api`. Kontrak antar frontend, backend, dan tim Data/AI. Versi OpenAP
 }
 ```
 Respons `201 { "status": "success" }`. Event dengan `event_type` tidak dikenal → 400.
+
+Aturan `POST /api/events`:
+
+- Content-Type `application/json` **atau** `text/plain` berisi JSON. Katalog memakai `navigator.sendBeacon` dengan
+  string (`text/plain`) karena hanya itu yang bisa dikirim lintas-origin tanpa preflight CORS. Body maksimal 2 kb.
+- `session_id`: 8–64 karakter `A–Z a–z 0–9 _ -` (katalog memakai `crypto.randomUUID()` per tab, di sessionStorage).
+- `event_type`: `page_view` | `menu_view` | `wa_click`. `menu_view` wajib punya `menu_id`; `page_view` beranda dan
+  `wa_click` boleh `null`. `menu_id` harus UUID menu yang ada (bukan UUID → 400, tidak ada → 400 "Menu tidak ditemukan").
+- `utm` opsional; tiap field teks ≤ 100 karakter. `source` dan `medium` disimpan huruf kecil; tanpa `source` →
+  `direct`. UTM diambil katalog dari URL pertama yang dibuka dan dipakai untuk semua event di sesi itu.
+- `is_synthetic` dari klien diabaikan: event lewat API selalu `false`. Tidak ada IP atau data pengunjung yang disimpan.
 
 Field menu publik: `id, slug, name, category, price, description, image_url, is_available, updated_at`.
 `cost_price` **tidak pernah** dikirim ke endpoint publik. Filter `category` tidak peka huruf besar/kecil.
