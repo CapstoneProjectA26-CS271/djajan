@@ -1,0 +1,114 @@
+import { describe, it, expect } from 'vitest';
+import { rankPromotions, trendHintFor } from '../src/services/ai/promotionRanking.js';
+
+function menu(id, name, price = 15000) {
+  return { id, slug: name.toLowerCase().replace(/ /g, '-'), name, price, image_url: null };
+}
+const NOW = Date.parse('2026-12-05T12:00:00Z');
+const RUN = { run_id: 'run-1', finished_at: new Date(NOW - 3_600_000), wape: '0.2500', used_synthetic: false };
+const INPUT = {
+  menus: [menu('m-classic', 'Classic Mac'), menu('m-royale', 'Royale Mac'), menu('m-dimsum', 'Dimsum Mentai', 25000), menu('m-teh', 'Es Teh', 5000)],
+  run: RUN,
+  trends: [
+    { menu_id: 'm-classic', trend_score: 0.15, predicted_clicks: 20.4 },
+    { menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6 },
+    { menu_id: 'm-teh', trend_score: -0.3, predicted_clicks: 4 },
+  ],
+  waClicks: [
+    { menu_id: 'm-classic', this_week: 18, last_week: 12 },
+    { menu_id: 'm-royale', this_week: 6, last_week: 0 },
+    { menu_id: 'm-teh', this_week: 3, last_week: 9 },
+  ],
+  postingHours: [
+    { channel: 'instagram', hour: 19, clicks: 40 },
+    { channel: 'instagram', hour: 12, clicks: 25 },
+    { channel: 'whatsapp', hour: 20, clicks: 30 },
+  ],
+  now: NOW,
+};
+
+describe('rankPromotions', () => {
+  it('ranks rising menus by trend score, then WhatsApp growth, with number-based reasons', () => {
+    const { recommendations } = rankPromotions(INPUT);
+
+    expect(recommendations.map((r) => r.menu.name)).toEqual(['Dimsum Mentai', 'Classic Mac', 'Royale Mac']);
+    expect(recommendations[1]).toMatchObject({
+      menu: { id: 'm-classic', slug: 'classic-mac', name: 'Classic Mac', price: 15000 },
+      trend_score: 0.15,
+      predicted_clicks: 20,
+      wa_clicks_this_week: 18,
+      wa_clicks_last_week: 12,
+      wa_clicks_change_percent: 50,
+      caption_request: { menu_id: 'm-classic', trend_hint: true },
+    });
+    expect(recommendations[1].reasons).toEqual([
+      'Prediksi tren naik (skor +0,15), perkiraan 20 klik WhatsApp di periode prediksi.',
+      'Klik WhatsApp 7 hari terakhir 18, naik dari 12 pada 7 hari sebelumnya (+50%).',
+    ]);
+    // Growth from zero has no percentage.
+    expect(recommendations[2].reasons).toEqual(['Klik WhatsApp 7 hari terakhir 6, naik dari 0 pada 7 hari sebelumnya.']);
+    expect(recommendations[2].wa_clicks_change_percent).toBeNull();
+  });
+
+  it('leaves out falling menus and returns forecast info and posting hours', () => {
+    const result = rankPromotions(INPUT);
+
+    expect(result.recommendations.map((r) => r.menu.id)).not.toContain('m-teh');
+    expect(result.forecast).toMatchObject({ run_id: 'run-1', wape: 0.25, used_synthetic: false });
+    expect(result.posting_times).toEqual([
+      { channel: 'instagram', hours: [{ hour: 19, clicks: 40 }, { hour: 12, clicks: 25 }] },
+      { channel: 'whatsapp', hours: [{ hour: 20, clicks: 30 }] },
+    ]);
+    expect(result.notes).toEqual([]);
+  });
+
+  it('honours limit and notes synthetic clicks', () => {
+    const result = rankPromotions({ ...INPUT, limit: 1, includeSynthetic: true });
+
+    expect(result.recommendations).toHaveLength(1);
+    expect(result.notes).toContain('Klik WhatsApp termasuk data sintetis.');
+  });
+
+  // Classic and Royale both grew by 6 clicks; more clicks this week breaks the tie.
+  it('works from clicks alone before the first forecast run', () => {
+    const result = rankPromotions({ ...INPUT, run: null, trends: [], postingHours: [] });
+
+    expect(result.forecast).toBeNull();
+    expect(result.posting_times).toEqual([]);
+    expect(result.recommendations.map((r) => r.menu.name)).toEqual(['Classic Mac', 'Royale Mac']);
+    expect(result.notes[0]).toContain('Belum ada hasil prediksi');
+  });
+
+  it('returns an empty list with notes when there is no data at all', () => {
+    const result = rankPromotions({ menus: INPUT.menus, now: NOW });
+
+    expect(result.recommendations).toEqual([]);
+    expect(result.notes).toHaveLength(2);
+  });
+
+  it('warns about a stale or synthetic forecast', () => {
+    const run = { ...RUN, used_synthetic: true, finished_at: new Date(NOW - 5 * 86_400_000) };
+
+    expect(rankPromotions({ ...INPUT, run }).notes).toEqual([
+      'Prediksi terakhir masih memakai data sintetis.',
+      'Prediksi terakhir sudah 5 hari; jalankan ulang agar lebih akurat.',
+    ]);
+  });
+});
+
+describe('trendHintFor', () => {
+  it.each([
+    [{ trendScore: 0.4, thisWeek: 9, lastWeek: 3 }, 'makin banyak yang pesan minggu ini dan diprediksi terus naik'],
+    [{ thisWeek: 9, lastWeek: 3 }, 'makin banyak yang pesan minggu ini.'],
+    [{ trendScore: 0.4, thisWeek: 1, lastWeek: 3 }, 'diprediksi bakal makin dicari'],
+  ])('describes %o without numbers', (signal, text) => {
+    const hint = trendHintFor(signal);
+
+    expect(hint).toContain(text);
+    expect(hint).not.toMatch(/\d/);
+  });
+
+  it('returns null without a rising signal', () => {
+    expect(trendHintFor({ trendScore: -0.2, thisWeek: 2, lastWeek: 2 })).toBeNull();
+  });
+});
