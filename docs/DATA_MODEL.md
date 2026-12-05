@@ -77,7 +77,7 @@ CREATE TABLE forecast_runs (
   finished_at  timestamptz,
   status       text NOT NULL CHECK (status IN ('running','success','failed','insufficient_data')),
   data_days    int,                              -- jumlah hari data yang dipakai
-  wape         numeric(6,4),                     -- error backtest (0.25 = 25%)
+  wape         numeric(6,4),                     -- WAPE gabungan semua menu di holdout, pecahan (0.25 = 25%)
   used_synthetic boolean NOT NULL DEFAULT false,
   note         text
 );
@@ -88,6 +88,9 @@ CREATE TABLE menu_forecast (
   forecast_date     date NOT NULL,               -- tanggal Asia/Jakarta
   predicted_clicks  numeric(8,2) NOT NULL,
   trend_score       numeric(6,3),                -- >0 naik daun, <0 turun
+  wape              numeric(6,4),                -- WAPE menu ini di holdout, pecahan; NULL bila data kurang (004)
+  display_mode      text NOT NULL DEFAULT 'rank' -- 'number' | 'rank' (004)
+                    CHECK (display_mode IN ('number','rank')),
   PRIMARY KEY (run_id, menu_id, forecast_date)
 );
 
@@ -100,6 +103,15 @@ CREATE TABLE posting_time_stats (
   PRIMARY KEY (run_id, channel, hour)
 );
 ```
+
+Akurasi dan cara tampil prediksi (aturan lengkap di `docs/AI_SPEC.md`, bagian "Prediksi"):
+
+- Semua WAPE disimpan sebagai **pecahan** (`0.25` = 25%), bukan persen.
+- `forecast_runs.wape`: WAPE gabungan semua menu di periode holdout. Target `< 0.25`.
+- `menu_forecast.wape`: WAPE per menu, `NULL` bila data holdout menu itu kurang.
+- `menu_forecast.predicted_clicks` **selalu** diisi angka prediksi (dipakai untuk ranking), apa pun `display_mode`.
+- `menu_forecast.display_mode` diisi ml-pipeline: `'number'` bila angka menu itu layak ditampilkan, selain itu
+  `'rank'` (default). Backend yang menyembunyikan angka; ml-pipeline tidak mengosongkan kolom apa pun.
 
 ## Hak akses database
 

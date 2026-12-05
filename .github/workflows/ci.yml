@@ -57,11 +57,12 @@ jobs:
         run: |
           npm run migrate
           npm run migrate:status
-      - name: Database role integration tests
+      - name: Database integration tests
         env:
           INTEGRATION_DATABASE_URL: postgresql://djajan:djajan@localhost:5432/djajan
           SYNTHETIC_LOADER_DB_PASSWORD: ci-synthetic-loader
-        run: npx vitest run tests/syntheticLoader.int.test.js
+        # Every *.int.test.js file; they are skipped in the plain `npm test` run above.
+        run: npx vitest run .int.test.js
 
   frontend:
     runs-on: ubuntu-latest
