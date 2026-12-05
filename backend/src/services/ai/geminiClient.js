@@ -8,7 +8,8 @@ const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 export { GEMINI_TIMEOUT_MS } from './llmError.js';
 
 export function isGeminiConfigured() {
-  return Boolean(readAiConfig().geminiApiKey);
+  const { geminiApiKey, geminiModel } = readAiConfig();
+  return Boolean(geminiApiKey && geminiModel);
 }
 
 /**
@@ -19,6 +20,9 @@ export async function generateWithGemini({ system, messages }) {
   const { geminiApiKey, geminiModel } = readAiConfig();
   if (!geminiApiKey) {
     throw new LlmError('GEMINI_API_KEY belum diisi');
+  }
+  if (!geminiModel) {
+    throw new LlmError('GEMINI_MODEL belum diisi');
   }
 
   let response;

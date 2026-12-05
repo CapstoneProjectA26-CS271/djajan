@@ -58,6 +58,14 @@ describe('generateWithGroq', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('is not configured and does not call the API without a model', async () => {
+    vi.stubEnv('GROQ_MODEL', '');
+
+    expect(isGroqConfigured()).toBe(false);
+    await expect(generateWithGroq(INPUT)).rejects.toThrow('GROQ_MODEL belum diisi');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it.each([401, 429, 503])('reports HTTP %i as an LlmError with its status', async (status) => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(status, { error: { message: 'ditolak' } }));
 

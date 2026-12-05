@@ -6,7 +6,8 @@ import { GROQ_TIMEOUT_MS, LlmError, networkError } from './llmError.js';
 const API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 export function isGroqConfigured() {
-  return Boolean(readAiConfig().groqApiKey);
+  const { groqApiKey, groqModel } = readAiConfig();
+  return Boolean(groqApiKey && groqModel);
 }
 
 /**
@@ -17,6 +18,9 @@ export async function generateWithGroq({ system, messages }) {
   const { groqApiKey, groqModel } = readAiConfig();
   if (!groqApiKey) {
     throw new LlmError('GROQ_API_KEY belum diisi');
+  }
+  if (!groqModel) {
+    throw new LlmError('GROQ_MODEL belum diisi');
   }
 
   let response;

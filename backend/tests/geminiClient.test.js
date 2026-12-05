@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { generateWithGemini, LlmError } = await import('../src/services/ai/geminiClient.js');
+const { generateWithGemini, isGeminiConfigured, LlmError } = await import('../src/services/ai/geminiClient.js');
 
 const INPUT = { system: 'sistem', messages: [{ role: 'user', text: 'halo' }] };
 
@@ -75,5 +75,13 @@ describe('generateWithGemini', () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { candidates: [{ finishReason: 'SAFETY' }] }));
 
     await expect(generateWithGemini(INPUT)).rejects.toThrow('SAFETY');
+  });
+
+  it('is not configured and does not call the API without a model', async () => {
+    vi.stubEnv('GEMINI_MODEL', '');
+
+    expect(isGeminiConfigured()).toBe(false);
+    await expect(generateWithGemini(INPUT)).rejects.toThrow('GEMINI_MODEL belum diisi');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
