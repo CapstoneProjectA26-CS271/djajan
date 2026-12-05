@@ -17,3 +17,32 @@ export async function fetchMenus() {
 export async function fetchMenu(slug) {
   return (await getJson(`/api/menus/${encodeURIComponent(slug)}`)).menu
 }
+
+export const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '')
+export const apiConfigured = Boolean(import.meta.env.VITE_API_URL?.trim())
+
+export async function request(path, { method = 'GET', token, body, signal, keepalive } = {}) {
+  const multipart = body instanceof FormData
+  const headers = { Accept: 'application/json' }
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let response
+  try {
+    response = await fetch(`${apiUrl}/api${path}`, {
+      method, headers, signal, keepalive,
+      cache: 'no-store',
+      body: multipart || body === undefined ? body : JSON.stringify(body),
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error('Tidak dapat terhubung ke server. Coba lagi.')
+  }
+  const result = await response.json().catch(() => null)
+  if (!response.ok || result?.status !== 'success') {
+    const error = new Error(result?.message || 'Permintaan gagal. Coba lagi.')
+    error.status = response.status
+    throw error
+  }
+  return result.data
+}

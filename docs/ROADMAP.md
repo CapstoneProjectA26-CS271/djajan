@@ -15,11 +15,12 @@ Sumber: Project Plan final. Progres harian dipantau di GitHub Projects.
 **Selesai jika:** API menu & login jalan di staging, katalog tampil, prompt v1 diuji, data menu diterima.
 
 ## Minggu 2 — 27 Nov – 3 Des: Alur owner end-to-end
-- [ ] Panel admin terhubung API + upload foto; tombol WhatsApp (FS-2)
+- [x] Panel admin terhubung API + upload foto; tombol WhatsApp (FS-2)
 - [ ] Endpoint AI caption + grounding + validator (FS-1, AI-1)
 - [ ] Endpoint & prompt AI Vision (AI-2, FS-1)
-- [ ] Endpoint event + tracker di katalog (FS-1, DS-1)
-- [ ] Dashboard v1 dengan data sintetis; prediksi tren & jam tersibuk v1 (DS-1, DS-2, FS-2)
+- [x] Endpoint event + tracker di katalog (FS-1, DS-1)
+- [x] Dashboard v1 dengan data contoh sintetis (FS-2)
+- [ ] Prediksi tren & jam tersibuk v1 serta integrasi ke dashboard (DS-1, DS-2, FS-2)
 
 **Selesai jika:** tambah menu → caption AI → salin berjalan; event tersimpan; AI Vision membaca foto uji; dashboard v1 tampil.
 
