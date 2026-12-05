@@ -9,7 +9,7 @@ Base URL: `/api`. Kontrak antar frontend, backend, dan tim Data/AI. Versi OpenAP
 - Gagal validasi / bisnis (4xx): `{ "status": "fail", "message": "Pesan dalam Bahasa Indonesia" }`
 - Error server (5xx): `{ "status": "error", "message": "Terjadi kesalahan pada server" }` (tanpa detail internal)
 - Auth admin: header `Authorization: Bearer <JWT>`; masa berlaku token 8 jam.
-- Kode status: 200, 201, 400 (validasi), 401 (belum login), 403, 404, 413 (file terlalu besar), 429 (rate limit), 500, 503 (layanan AI tidak tersedia).
+- Kode status: 200, 201, 400 (validasi), 401 (belum login), 403, 404, 413 (file terlalu besar), 429 (rate limit), 500, 503 (layanan pendukung tidak tersedia: AI, penyimpanan foto, database).
 
 ## Publik
 
@@ -19,7 +19,7 @@ Base URL: `/api`. Kontrak antar frontend, backend, dan tim Data/AI. Versi OpenAP
 | GET | `/health/db` | Cek koneksi database (`select 1`): `200 { status: "ok" }` atau `503 { status: "error", message }` |
 | GET | `/api/menus?category=` | Daftar menu tersedia (tidak termasuk yang dihapus) → `{ menus: [...] }`, urut kategori lalu nama |
 | GET | `/api/menus/:slug` | Detail satu menu → `{ menu }`. Menu yang sedang habis tetap dikembalikan (`is_available: false`); yang dihapus → 404 |
-| POST | `/api/events` | Catat event pengunjung. Rate limit per IP + session |
+| POST | `/api/events` | Catat event pengunjung → `201`. Rate limit 60/menit per IP dan 30/menit per `session_id` |
 
 `POST /api/events` body:
 ```json
@@ -31,6 +31,17 @@ Base URL: `/api`. Kontrak antar frontend, backend, dan tim Data/AI. Versi OpenAP
 }
 ```
 Respons `201 { "status": "success" }`. Event dengan `event_type` tidak dikenal → 400.
+
+Aturan `POST /api/events`:
+
+- Content-Type `application/json` **atau** `text/plain` berisi JSON. Katalog memakai `navigator.sendBeacon` dengan
+  string (`text/plain`) karena hanya itu yang bisa dikirim lintas-origin tanpa preflight CORS. Body maksimal 2 kb.
+- `session_id`: 8–64 karakter `A–Z a–z 0–9 _ -` (katalog memakai `crypto.randomUUID()` per tab, di sessionStorage).
+- `event_type`: `page_view` | `menu_view` | `wa_click`. `menu_view` wajib punya `menu_id`; `page_view` beranda dan
+  `wa_click` boleh `null`. `menu_id` harus UUID menu yang ada (bukan UUID → 400, tidak ada → 400 "Menu tidak ditemukan").
+- `utm` opsional; tiap field teks ≤ 100 karakter. `source` dan `medium` disimpan huruf kecil; tanpa `source` →
+  `direct`. UTM diambil katalog dari URL pertama yang dibuka dan dipakai untuk semua event di sesi itu.
+- `is_synthetic` dari klien diabaikan: event lewat API selalu `false`. Tidak ada IP atau data pengunjung yang disimpan.
 
 Field menu publik: `id, slug, name, category, price, description, image_url, is_available, updated_at`.
 `cost_price` **tidak pernah** dikirim ke endpoint publik. Filter `category` tidak peka huruf besar/kecil.
@@ -71,7 +82,7 @@ tidak ada.
 | POST | `/api/admin/menus` | Buat menu → `201 { menu }`. Body: `name, category, price, description?, image_url?, cost_price?, is_available?` |
 | PUT | `/api/admin/menus/:id` | Ubah menu → `{ menu }`. Body: **hanya field yang diubah** (minimal satu); `null` mengosongkan field opsional |
 | DELETE | `/api/admin/menus/:id` | Soft delete → `{ id }` |
-| POST | `/api/admin/uploads` | `multipart/form-data` field `image`; jpg/png/webp; ≤ 2 MB → `{ url }` |
+| POST | `/api/admin/uploads` | `multipart/form-data` field `image`; jpg/png/webp; ≤ 2 MB → `201 { url }` |
 
 Validasi: `name` 1–100 karakter, `price` integer > 0, `description` ≤ 500 karakter. Slug dibuat backend.
 Rinciannya:
@@ -85,6 +96,15 @@ Rinciannya:
 - `cost_price` hanya muncul di respons admin.
 - `:id` bukan UUID atau menu sudah dihapus → 404 `"Menu tidak ditemukan"`.
 
+Upload foto (`POST /api/admin/uploads`):
+
+- Tepat satu file di field `image`, tanpa field lain. Jenis file dicek dari **isi** file (JPG/PNG/WEBP), bukan dari
+  nama atau `Content-Type` → selain itu 400 `"Format foto harus JPG, PNG, atau WEBP"`.
+- Lebih dari 2 MB → 413 `"Ukuran foto maksimal 2 MB"`. 30 unggahan per admin per 10 menit → 429.
+- `url` adalah URL publik Supabase Storage; kirim sebagai `image_url` saat `POST`/`PUT /api/admin/menus`.
+- Penyimpanan belum dikonfigurasi atau Supabase gagal → 503 `{ "status": "error" }`.
+- Foto yang diunggah tapi tidak jadi dipakai menu tetap tersimpan (belum ada pembersihan otomatis).
+
 ## Admin – AI
 
 | Method | Path | Keterangan |
@@ -96,9 +116,11 @@ Rinciannya:
 
 `POST /api/admin/ai/captions` body:
 ```json
-{ "menu_id": "uuid", "channel": "instagram", "style": "fomo", "promo_price": 20000, "extra_note": "promo akhir pekan" }
+{ "menu_id": "uuid", "channel": "instagram", "style": "promo", "promo_price": 20000, "extra_note": "promo akhir pekan" }
 ```
-`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi). Respons:
+`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi). `style` opsional: `promo` | `soft_selling` |
+`interaksi`; tanpa `style` ketiga varian memakai ketiga gaya itu. Caption hanya boleh menyebut penawaran (gratis, diskon,
+promo X%, beli 1 gratis 1, dst.) bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons:
 ```json
 {
   "status": "success",
@@ -106,7 +128,7 @@ Rinciannya:
     "group_id": "uuid",
     "provider": "gemini",
     "variants": [
-      { "id": "uuid", "variant": "a", "style": "fomo", "content": "…Rp20.000…", "utm_url": "https://…?utm_source=instagram…&utm_content=3f9a1c2e-a" }
+      { "id": "uuid", "variant": "a", "style": "promo", "content": "…Rp20.000…", "utm_url": "https://…?utm_source=instagram…&utm_content=3f9a1c2e-a" }
     ]
   }
 }

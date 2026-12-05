@@ -13,7 +13,9 @@ vi.mock('../src/repositories/adminRepository.js', () => ({
 }));
 
 // The limiters have their own tests (loginLimiter.test.js); here they would block after 5 failures.
-vi.mock('../src/middleware/rateLimit.js', () => ({
+// Keep the real module (other routes import their own limiters) and only disable the auth ones.
+vi.mock('../src/middleware/rateLimit.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   loginLimiter: (req, res, next) => next(),
   passwordChangeLimiter: (req, res, next) => next(),
 }));

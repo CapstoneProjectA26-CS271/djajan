@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadDatabaseEnv, loadServerEnv } from '../src/config/loadEnv.js';
+import { loadDatabaseEnv, loadServerEnv, loadStorageEnv } from '../src/config/loadEnv.js';
 
 const databaseVars = {
   DATABASE_URL: 'postgresql://djajan:djajan@localhost:5433/djajan',
@@ -24,11 +24,26 @@ describe('loadServerEnv', () => {
   it('normalizes FRONTEND_URL to its origin', () => {
     const env = loadServerEnv({ ...serverVars, FRONTEND_URL: 'https://djajan.vercel.app/' });
 
-    expect(env.FRONTEND_URL).toBe('https://djajan.vercel.app');
+    expect(env.FRONTEND_ORIGINS).toEqual(['https://djajan.vercel.app']);
+  });
+
+  it('accepts several comma-separated origins', () => {
+    const env = loadServerEnv({
+      ...serverVars,
+      FRONTEND_URL: 'https://djajan.vercel.app, http://localhost:5173/ ,',
+    });
+
+    expect(env.FRONTEND_ORIGINS).toEqual(['https://djajan.vercel.app', 'http://localhost:5173']);
+  });
+
+  it('names the invalid entry in a FRONTEND_URL list', () => {
+    expect(() =>
+      loadServerEnv({ ...serverVars, FRONTEND_URL: 'https://djajan.vercel.app,localhost' }),
+    ).toThrow(/FRONTEND_URL berisi URL tidak valid \("localhost"\)/);
   });
 
   it('lists every missing required variable in one error', () => {
-    expect(() => loadServerEnv({})).toThrow(
+    expect(() => loadServerEnv({ FRONTEND_URL: ' , ' })).toThrow(
       /DATABASE_URL wajib diisi[\s\S]*FRONTEND_URL wajib diisi[\s\S]*JWT_SECRET wajib diisi/,
     );
   });
@@ -39,7 +54,7 @@ describe('loadServerEnv', () => {
 
   it('rejects an invalid FRONTEND_URL', () => {
     expect(() => loadServerEnv({ ...serverVars, FRONTEND_URL: 'localhost' })).toThrow(
-      /FRONTEND_URL harus berupa URL/,
+      /FRONTEND_URL berisi URL tidak valid/,
     );
   });
 
@@ -47,6 +62,49 @@ describe('loadServerEnv', () => {
     expect(() => loadServerEnv({ ...serverVars, JWT_SECRET: 'x'.repeat(31) })).toThrow(
       /JWT_SECRET minimal 32 karakter/,
     );
+  });
+});
+
+describe('storage settings', () => {
+  const storageVars = {
+    SUPABASE_URL: 'https://abcdefgh.supabase.co/',
+    SUPABASE_SERVICE_KEY: 'sb_secret_x',
+  };
+
+  it('are optional outside production (upload then answers 503)', () => {
+    expect(loadServerEnv(serverVars).STORAGE).toBeNull();
+  });
+
+  it('are required in production', () => {
+    expect(() => loadServerEnv({ ...serverVars, NODE_ENV: 'production' })).toThrow(
+      /SUPABASE_URL wajib diisi[\s\S]*SUPABASE_SERVICE_KEY wajib diisi/,
+    );
+  });
+
+  it('default the bucket and drop the trailing slash', () => {
+    expect(loadServerEnv({ ...serverVars, ...storageVars }).STORAGE).toEqual({
+      url: 'https://abcdefgh.supabase.co',
+      serviceKey: 'sb_secret_x',
+      bucket: 'menu-images',
+    });
+  });
+
+  it('reject half a configuration', () => {
+    expect(() => loadServerEnv({ ...serverVars, SUPABASE_URL: storageVars.SUPABASE_URL })).toThrow(
+      /SUPABASE_SERVICE_KEY wajib diisi/,
+    );
+  });
+
+  it.each([
+    ['a non-Supabase URL', { SUPABASE_URL: 'https://evil.example' }, /SUPABASE_URL harus berbentuk/],
+    ['an http URL', { SUPABASE_URL: 'http://abcdefgh.supabase.co' }, /SUPABASE_URL harus berbentuk/],
+    ['an invalid bucket name', { SUPABASE_STORAGE_BUCKET: 'Menu Images' }, /SUPABASE_STORAGE_BUCKET/],
+  ])('reject %s', (_case, override, message) => {
+    expect(() => loadStorageEnv({ ...storageVars, ...override })).toThrow(message);
+  });
+
+  it('loadStorageEnv needs no database or server variables', () => {
+    expect(loadStorageEnv(storageVars).bucket).toBe('menu-images');
   });
 });
 

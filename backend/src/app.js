@@ -6,6 +6,8 @@ import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { menuRouter } from './routes/menus.js';
 import { adminMenuRouter } from './routes/adminMenus.js';
+import { adminUploadRouter } from './routes/adminUploads.js';
+import { eventRouter } from './routes/events.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -16,17 +18,21 @@ if (env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
 
-app.use(helmet());
-app.use(cors({ origin: env.FRONTEND_URL }));
+// The frontend lives on another site (Vercel), so responses must be loadable cross-origin; helmet's default
+// "same-origin" makes the browser drop the reply to sendBeacon. Who may *read* responses is still decided by CORS.
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({ origin: [...env.FRONTEND_ORIGINS] }));
 app.use(express.json({ limit: '100kb' }));
 
 app.use('/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/menus', menuRouter);
+app.use('/api/events', eventRouter);
 
 // Everything under /api/admin needs a valid JWT, including paths that do not exist (no route probing).
 app.use('/api/admin', requireAuth);
 app.use('/api/admin/menus', adminMenuRouter);
+app.use('/api/admin/uploads', adminUploadRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
