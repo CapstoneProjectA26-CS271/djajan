@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
 import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
 import Dashboard from './Dashboard'
+import heroMacCheese from './hero-mac-cheese.webp'
+import cheeseSplash from './cheese-splash.webp'
 
 // Project format is "Rp25.000" (no space); Intl's IDR currency style would print "Rp 25.000".
 const rupiah = { format: amount => `Rp${amount.toLocaleString('id-ID')}` }
@@ -75,6 +77,53 @@ function MenuCard({ menu }) {
   )
 }
 
+function MenuRail({ menus }) {
+  const railRef = useRef(null)
+  const [edges, setEdges] = useState({ start: true, end: true })
+
+  useEffect(() => {
+    const rail = railRef.current
+    function updateEdges() {
+      const start = rail.scrollLeft <= 1
+      const end = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1
+      setEdges(current => current.start === start && current.end === end ? current : { start, end })
+    }
+    updateEdges()
+    const observer = new ResizeObserver(updateEdges)
+    observer.observe(rail)
+    rail.addEventListener('scroll', updateEdges, { passive: true })
+    return () => {
+      observer.disconnect()
+      rail.removeEventListener('scroll', updateEdges)
+    }
+  }, [menus.length])
+
+  function move(direction) {
+    const rail = railRef.current
+    const [first, second] = rail.children
+    if (second) rail.scrollBy({ left: direction * (second.offsetLeft - first.offsetLeft) })
+  }
+
+  return (
+    <div className="mt-5">
+      <ul ref={railRef} id="catalog-menu-rail" className="menu-grid menu-rail" aria-label="Daftar menu">
+        {menus.map(menu => <MenuCard key={menu.slug} menu={menu} />)}
+      </ul>
+      {!(edges.start && edges.end) && (
+        <div className="menu-rail-controls" role="group" aria-label="Geser daftar menu">
+          {[[-1, 'Menu sebelumnya', edges.start], [1, 'Menu berikutnya', edges.end]].map(([direction, label, disabled]) => (
+            <button key={direction} type="button" className="catalog-icon-link" aria-label={label} aria-controls="catalog-menu-rail" aria-disabled={disabled} onClick={() => { if (!disabled) move(direction) }}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={direction < 0 ? 'm12 5-7 7 7 7M5 12h14' : 'm12 5 7 7-7 7m7-7H5'} />
+              </svg>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Home() {
   const [category, setCategory] = useState('')
   const { data, loading, error, retry } = useLoad('/menus')
@@ -84,25 +133,31 @@ function Home() {
   useEffect(() => { track('page_view') }, [])
 
   return (
-    <main>
-      <section className="frame">
-        <div className="hero hero-layout">
+    <main className="catalog-home">
+      <section className="hero" aria-labelledby="catalog-title">
+        <span className="catalog-ingredient hero-ingredient-chip" aria-hidden="true" />
+        <span className="catalog-ingredient hero-ingredient-cheddar" aria-hidden="true" />
+        <div className="frame hero-layout">
           <div className="hero-copy">
-            <p className="mb-4 text-xs font-black uppercase tracking-widest">DJAJAN · Surabaya</p>
-            <h1>Mac &amp;<br />Cheese.</h1>
-            <p className="mt-4 text-base font-semibold sm:text-lg">Creamy, cheesy, bikin happy.{allMenus.length > 0 && ` Mulai ${rupiah.format(Math.min(...allMenus.map(menu => menu.price)))}.`}</p>
-            <a className="action mt-6 gap-3" href="#menu">Lihat menu <span aria-hidden="true">↓</span></a>
+            <h1 id="catalog-title">Mac &amp;<br />Cheese.</h1>
+            <p className="mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">Creamy, cheesy, bikin happy.{allMenus.length > 0 && ` Mulai ${rupiah.format(Math.min(...allMenus.map(menu => menu.price)))}.`}</p>
           </div>
           <div className="hero-art" aria-hidden="true">
-            <span className="hero-spark hero-spark-top">✦</span>
-            <span className="hero-cheese">🧀</span>
-            <span className="hero-spark hero-spark-bottom">✦</span>
+            <img className="hero-splash" src={cheeseSplash} alt="" width="2172" height="724" />
+            <img className="hero-food" src={heroMacCheese} alt="" width="1448" height="1086" fetchPriority="high" />
           </div>
+          <a className="action gap-2 justify-self-center sm:col-start-1 sm:row-start-2 sm:justify-self-start" href="#menu">
+            Lihat menu
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 5v14m-6-6 6 6 6-6" />
+            </svg>
+          </a>
         </div>
       </section>
-      <section className="py-10 sm:py-14" id="menu" aria-labelledby="menu-title">
+      <section className="py-8 sm:py-12" id="menu" aria-labelledby="menu-title">
+        <span className="catalog-ingredient menu-ingredient-macaroni" aria-hidden="true" />
         <div className="frame">
-          <h2 id="menu-title" className="text-3xl font-black tracking-tight sm:text-5xl">Pilih Mac favoritmu</h2>
+          <h2 id="menu-title" className="text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl">Pilih Mac favoritmu</h2>
           {loading && (
             <ul className="menu-grid mt-6" aria-busy="true" aria-label="Memuat menu">
               {[0, 1, 2, 3].map(index => (
@@ -131,13 +186,13 @@ function Home() {
               ))}
             </div>
           )}
-          <ul className="menu-grid mt-6">
-            {menus.map(menu => <MenuCard key={menu.slug} menu={menu} />)}
-          </ul>
-          <div className="catalog-banner mt-8">
-            <p className="font-bold">Menu lainnya sedang disiapkan. Pantau terus, ya!</p>
-            <OrderLink />
-          </div>
+          {menus.length > 0 && <MenuRail key={category} menus={menus} />}
+        </div>
+      </section>
+      <section className="catalog-contact" aria-labelledby="catalog-contact-title">
+        <div className="frame catalog-banner">
+          <h2 id="catalog-contact-title">Menu lainnya sedang disiapkan. Pantau terus, ya!</h2>
+          <OrderLink />
         </div>
       </section>
     </main>
@@ -155,7 +210,7 @@ function MenuDetail() {
   if (!menu) return <NotFound />
 
   return (
-    <main className="frame py-8">
+    <main className="frame pt-4 pb-8 sm:pt-6 sm:pb-12">
       <Link className="catalog-back" to="/">
         <span className="catalog-back-arrow" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -164,13 +219,13 @@ function MenuDetail() {
         </span>
         Kembali ke katalog
       </Link>
-      <article className="menu-detail mt-4 grid items-center gap-6 rounded-3xl bg-white p-4 sm:p-6 md:grid-cols-2 md:gap-10">
+      <article className="menu-detail mt-4 grid items-center gap-5 rounded-2xl bg-white p-4 sm:p-6 md:grid-cols-2 md:gap-10">
         <MenuPhoto menu={menu} large />
         <div>
-          <p className="font-semibold">{formatCategory(menu.category)}</p>
-          <h1 className="my-3 text-3xl font-black sm:text-4xl">{menu.name}</h1>
-          <p className="price mb-4 text-2xl">{rupiah.format(menu.price)}</p>
-          <p className="mb-6">{menu.description}</p>
+          <h1 className="text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">{menu.name}</h1>
+          <p className="mt-1 text-sm font-medium">{formatCategory(menu.category)}</p>
+          <p className="price mt-3 text-xl">{rupiah.format(menu.price)}</p>
+          <p className="mt-3 mb-5 max-w-[65ch] leading-relaxed">{menu.description}</p>
           <OrderLink menu={menu} />
         </div>
       </article>
@@ -191,7 +246,7 @@ function PublicLayout() {
   return (
     <div className="catalog-layout">
       <header className="catalog-header">
-        <div className="frame flex min-h-18 items-center justify-between">
+        <div className="frame flex min-h-16 items-center justify-between">
           {/* TODO(FS-2): pakai logo resmi setelah ada izin owner; sementara wordmark teks. */}
           <Link className="catalog-wordmark" to="/">
             DJAJAN<span aria-hidden="true">.</span>
@@ -202,14 +257,13 @@ function PublicLayout() {
         </div>
       </header>
       <Outlet />
-      <footer className="catalog-footer bg-ink py-8 text-white">
-        <div className="frame flex flex-wrap items-center justify-between gap-4">
-          <div>
+      <footer className="catalog-footer bg-ink text-white">
+        <div className="frame catalog-footer-inner">
+          <div className="catalog-footer-brand">
             <p className="text-xl font-black tracking-tight">DJAJAN<span className="text-accent" aria-hidden="true">.</span></p>
             <p className="mt-1 text-sm text-brand-soft">Surabaya · Sejak 2020</p>
-            <p className="mt-2 text-sm text-brand-soft">Njajanlah sebelum njajan itu dilarang.</p>
           </div>
-          <nav className="flex gap-2" aria-label="Media sosial DJAJAN">
+          <nav className="catalog-footer-social" aria-label="Media sosial DJAJAN">
             {[
               ['whatsapp', 'WhatsApp', BUSINESS_WHATSAPP_URL],
               ['instagram', 'Instagram', INSTAGRAM_URL],
@@ -220,6 +274,7 @@ function PublicLayout() {
               </a>
             ))}
           </nav>
+          <p className="catalog-footer-tagline">Njajanlah sebelum njajan itu dilarang.</p>
         </div>
       </footer>
     </div>
