@@ -1,7 +1,9 @@
 // Usage: npm run seed:menus
-// Inserts the official DJAJAN menus into a development database. Idempotent: an existing slug is left unchanged.
+//        node --env-file=.env.prod scripts/seed-menus.js --production   (asks to type the project ref)
+// Inserts the official DJAJAN menus. Idempotent: an existing slug is left unchanged.
 import { pool } from '../src/db/pool.js';
 import { dbEnv } from '../src/config/dbEnv.js';
+import { confirmProduction } from './lib/confirmProduction.js';
 import { runCli } from './lib/runCli.js';
 
 // Data menu resmi dari owner DJAJAN (Nov 2026). Menu lain masih dalam pengembangan owner; tambahkan di sini
@@ -40,9 +42,8 @@ const MENUS = [
 ];
 
 await runCli(async () => {
-  // Production menus are entered by the owner in the admin panel, so photos and availability stay theirs.
   if (dbEnv.NODE_ENV === 'production') {
-    throw new Error('seed:menus hanya untuk database pengembangan. Menu produksi diisi owner lewat panel admin.');
+    await confirmProduction(dbEnv.DATABASE_URL);
   }
 
   let inserted = 0;

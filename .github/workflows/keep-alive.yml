@@ -1,0 +1,38 @@
+# Ping backend produksi selama pilot supaya instance Render gratis tidak tidur (tidur setelah 15 menit tanpa
+# request). Mengurangi cold start, tidak menghilangkannya: jadwal GitHub Actions bisa terlambat beberapa menit.
+# Aktif 06.00–24.00 WIB (23.00–17.00 UTC) dan berhenti sendiri setelah 20 Des 2026. URL dari repository variable
+# BACKEND_URL (Settings → Secrets and variables → Actions → Variables).
+name: Keep alive
+
+on:
+  schedule:
+    - cron: '*/10 23,0-16 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health until 20 Dec 2026 (WIB)
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+          LAST_DAY: '2026-12-20'
+        run: |
+          today=$(TZ=Asia/Jakarta date +%F)
+          if [[ "$today" > "$LAST_DAY" ]]; then
+            echo "Pilot selesai ($LAST_DAY); keep-alive tidak dijalankan lagi."
+            exit 0
+          fi
+          if [[ -z "$BACKEND_URL" ]]; then
+            echo "::warning::Variable BACKEND_URL belum diisi; ping dilewati."
+            exit 0
+          fi
+          # A cold start can take about a minute, so allow a long timeout and two retries.
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 10 "$BACKEND_URL/health"

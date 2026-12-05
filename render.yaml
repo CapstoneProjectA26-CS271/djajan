@@ -1,9 +1,10 @@
-# Render Blueprint: backend staging. Langkah pakai di docs/DEPLOY.md.
+# Render Blueprint: backend produksi untuk pilot (database djajan-prod). Langkah pakai di docs/DEPLOY.md.
 # Nilai rahasia (sync: false) diisi di dashboard Render saat Blueprint pertama kali dibuat, tidak di file ini.
 services:
   - type: web
-    name: djajan-backend-staging
+    name: djajan-backend
     runtime: node
+    # Satu service saja: jatah paket gratis 750 jam/bulan per workspace.
     plan: free
     # Sama dengan region Supabase (ap-southeast-1) supaya latensi query rendah.
     region: singapore
@@ -18,13 +19,16 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      # Session pooler djajan-dev dengan user app_backend (bukan postgres/owner). Lihat docs/DATA_MODEL.md.
+      # Major version yang sama dengan CI dan engines.node di backend/package.json.
+      - key: NODE_VERSION
+        value: '22'
+      # Session pooler djajan-prod dengan user app_backend (bukan postgres/owner). Lihat docs/DATA_MODEL.md.
       - key: DATABASE_URL
         sync: false
-      # Dibuat acak oleh Render (base64, 256 bit) saat service dibuat; tidak pernah ditulis di repo.
+      # Dibuat acak oleh Render (base64, 256 bit) saat service dibuat; berbeda dari dev, tidak pernah di repo.
       - key: JWT_SECRET
         generateValue: true
-      # Origin frontend, pisahkan dengan koma. Contoh: https://djajan.vercel.app,http://localhost:5173
+      # Domain Vercel, pisahkan dengan koma bila lebih dari satu. Contoh: https://djajan.vercel.app
       - key: FRONTEND_URL
         sync: false
       # Supabase Storage untuk foto menu (wajib saat NODE_ENV=production). URL: https://<project-ref>.supabase.co
@@ -35,3 +39,12 @@ services:
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: menu-images
+      # Untuk caption dan AI Vision (T16, T17). Nama model dari env, tidak di-hardcode.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false

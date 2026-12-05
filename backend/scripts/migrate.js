@@ -1,8 +1,10 @@
 // Usage: npm run migrate          -> apply pending migrations in backend/migrations/
 //        npm run migrate:status   -> show which migrations are applied, pending, or changed
+//        node --env-file=.env.prod scripts/migrate.js --production   (asks to type the project ref)
 import { fileURLToPath } from 'node:url';
 import { dbEnv } from '../src/config/dbEnv.js';
 import { isLocalDatabase, pool } from '../src/db/pool.js';
+import { confirmProduction } from './lib/confirmProduction.js';
 import { runCli } from './lib/runCli.js';
 import {
   SQL_PLACEHOLDER_ENV,
@@ -24,9 +26,13 @@ async function printStatus(client, migrations) {
 }
 
 await runCli(async () => {
-  const command = process.argv[2] ?? 'up';
+  const command = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? 'up';
   if (!['up', 'status'].includes(command)) {
     throw new Error(`Perintah tidak dikenal: ${command}. Pakai "up" atau "status".`);
+  }
+  // status only reads, so it needs no confirmation.
+  if (command === 'up' && dbEnv.NODE_ENV === 'production') {
+    await confirmProduction(dbEnv.DATABASE_URL);
   }
 
   const migrations = await loadMigrations(MIGRATIONS_DIR);
