@@ -116,6 +116,20 @@ export function loadStorageEnv(source) {
   return Object.freeze(storage);
 }
 
+/**
+ * LLM providers for the caption pipeline. All optional: a provider without a key or a model is skipped and the
+ * pipeline falls back to templates. The model name comes only from GEMINI_MODEL / GROQ_MODEL, never a default in
+ * code. Never throws, so the caller can read it on every request.
+ */
+export function loadAiEnv(source) {
+  return Object.freeze({
+    geminiApiKey: source.GEMINI_API_KEY?.trim() || null,
+    geminiModel: source.GEMINI_MODEL?.trim() || null,
+    groqApiKey: source.GROQ_API_KEY?.trim() || null,
+    groqModel: source.GROQ_MODEL?.trim() || null,
+  });
+}
+
 /** Fails fast at boot: prints the problems without a stack trace and exits. */
 export function loadOrExit(loader, source = process.env) {
   try {
