@@ -53,8 +53,10 @@ Framework backend sudah diputuskan: **Express 5** (Node.js, ESM). Susunan `backe
 2. Frontend membuat/mengambil `session_id` acak (sessionStorage), menyimpan parameter UTM untuk sesi itu.
 3. Frontend memanggil `GET /api/menus` → backend membaca tabel `menus` → katalog tampil.
 4. Frontend mengirim event `page_view`, `menu_view`, `wa_click` ke `POST /api/events` (beserta UTM sesi).
-5. Klik "Pesan via WhatsApp" → event `wa_click` dikirim (pakai `navigator.sendBeacon`), lalu buka
-   `https://wa.me/<nomor>?text=<pesan>`.
+5. Klik "Pesan via WhatsApp" → event `wa_click` dikirim (pakai `navigator.sendBeacon` dengan body `text/plain`, supaya
+   tetap terkirim walau halaman berpindah dan tanpa preflight CORS), lalu buka `https://wa.me/<nomor>?text=<pesan>`.
+   Tracker ada di `frontend/src/tracking.js`; backend memasang `Cross-Origin-Resource-Policy: cross-origin` karena
+   frontend (Vercel) dan backend (Render) beda situs.
 
 ## Alur 2 – Owner mengelola menu (termasuk AI Vision)
 

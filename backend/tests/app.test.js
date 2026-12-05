@@ -59,6 +59,12 @@ describe('CORS', () => {
     },
   );
 
+  it('lets the cross-site frontend load responses (Cross-Origin-Resource-Policy)', async () => {
+    const res = await request(app).get('/health');
+
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+  });
+
   it('does not allow other origins', async () => {
     const res = await request(app).get('/health').set('Origin', 'https://evil.example');
 

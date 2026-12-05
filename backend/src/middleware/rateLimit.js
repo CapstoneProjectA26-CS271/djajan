@@ -43,10 +43,19 @@ export const uploadLimiter = createRateLimiter({
   message: 'Terlalu banyak unggahan foto. Coba lagi dalam 10 menit.',
 });
 
-// POST /api/events: a catalog visit sends a handful of events per minute.
+// POST /api/events: a catalog visit sends a handful of events per minute. Two limits (docs/API.md):
+// per IP, which allows several phones behind one mobile-carrier NAT,
 export const eventsLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   limit: 60,
+  message: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
+});
+
+// and per session_id, which caps one tab that loops. The body must be parsed before this runs.
+export const eventsSessionLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => `session:${String(req.body?.session_id ?? '').slice(0, 64)}`,
   message: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
 });
 

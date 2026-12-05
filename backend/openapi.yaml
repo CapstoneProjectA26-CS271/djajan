@@ -5,7 +5,7 @@ info:
   description: |
     REST API backend Djajan (katalog digital + panel admin). Harus konsisten dengan `docs/API.md`, yang tetap
     menjadi sumber kebenaran kontrak antar tim. File ini hanya memuat endpoint yang **sudah** diimplementasikan;
-    events, AI, dan analytics ditambahkan di PR masing-masing.
+    AI dan analytics ditambahkan di PR masing-masing.
 
     Format respons:
     - sukses: `{ "status": "success", "data": { ... } }`
@@ -18,6 +18,7 @@ tags:
   - name: health
   - name: auth
   - name: menu-publik
+  - name: events
   - name: admin-menu
 
 paths:
@@ -196,6 +197,41 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicMenuResponse' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/events:
+    post:
+      tags: [events]
+      summary: Catat event pengunjung katalog
+      description: |
+        Dikirim katalog lewat navigator.sendBeacon (text/plain berisi JSON) atau fetch (application/json).
+        Body maksimal 2 kb. Rate limit 60/menit per IP dan 30/menit per session_id. is_synthetic dari klien
+        diabaikan; event lewat API selalu data riil. Tidak ada IP atau identitas pengunjung yang disimpan.
+      operationId: recordEvent
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+          text/plain:
+            schema: { type: string, description: JSON yang sama dengan EventInput }
+      responses:
+        '201':
+          description: Event tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: success }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '413':
+          description: Body lebih dari 2 kb
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fail' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/admin/menus:
     get:
@@ -461,6 +497,24 @@ components:
               required: [menu]
               properties:
                 menu: { $ref: '#/components/schemas/AdminMenu' }
+    EventInput:
+      type: object
+      required: [session_id, event_type]
+      properties:
+        session_id: { type: string, pattern: '^[A-Za-z0-9_-]{8,64}$', description: Acak per tab (crypto.randomUUID) }
+        event_type: { type: string, enum: [page_view, menu_view, wa_click] }
+        menu_id:
+          type: [string, 'null']
+          format: uuid
+          description: Wajib untuk menu_view; null untuk page_view beranda. Harus menu yang ada.
+        utm:
+          type: object
+          description: Diambil dari URL pertama sesi. Tanpa source disimpan sebagai direct.
+          properties:
+            source: { type: string, maxLength: 100, description: Disimpan huruf kecil }
+            medium: { type: string, maxLength: 100, description: Disimpan huruf kecil }
+            campaign: { type: string, maxLength: 100 }
+            content: { type: string, maxLength: 100, description: '<group_id 8 karakter>-<variant>' }
     MenuFields:
       type: object
       description: Field tak dikenal (termasuk `slug`) diabaikan. Teks di-trim; deskripsi/URL kosong disimpan null.
