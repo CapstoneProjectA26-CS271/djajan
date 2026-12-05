@@ -77,6 +77,32 @@ Cache hasil 10 menit berdasarkan hash (menu, channel, style, promo_price, extra_
   Gagal parse → `price: null` + warning.
 - Hasil selalu **draf**. Item dengan `confidence < 0.6` atau `price: null` ditandai di UI untuk dicek.
 
+## Prediksi tren menu (ml-pipeline, DS-1)
+
+Klik WhatsApp per menu per hari sering 0, sehingga MAPE tidak terdefinisi. Metrik utama adalah **WAPE**:
+`Σ |aktual − prediksi| / Σ aktual`, dihitung pada periode holdout (hari-hari terakhir yang tidak dipakai melatih
+model). Semua WAPE disimpan sebagai pecahan (`0.25` = 25%).
+
+| Tingkat | Kolom | Aturan |
+|---|---|---|
+| Run | `forecast_runs.wape` | WAPE gabungan semua menu. **Target `< 0.25`.** |
+| Menu | `menu_forecast.wape` | WAPE menu itu; `NULL` bila total klik holdout = 0 |
+| Menu | `menu_forecast.display_mode` | `'number'` hanya bila WAPE menu `≤ 0.25` **dan** total klik aktual menu di holdout `≥ 10`; selain itu `'rank'` |
+
+Cara tampil di dashboard (diterapkan backend, bukan ml-pipeline):
+
+- **Fallback global:** bila `forecast_runs.wape > 0.25` atau `NULL`, semua menu tampil sebagai ranking tanpa
+  angka prediksi, apa pun `display_mode` per menu.
+- Selain itu, menu `'number'` tampil dengan perkiraan 7 hari dan akurasinya; menu `'rank'` hanya urutannya.
+- `predicted_clicks` tetap selalu disimpan, karena urutan ranking dihitung dari angka itu.
+
+Yang dicatat DS-1 untuk laporan evaluasi dan Project Brief:
+
+- Panjang holdout (berapa hari) dan granularitas evaluasi (harian/mingguan); ringkasnya juga di `forecast_runs.note`.
+- WAPE dan MAE per menu sebagai info tambahan.
+- Perbandingan dengan baseline rata-rata 7 hari terakhir pada holdout yang sama.
+- Tanda jelas mana hasil dari data sintetis (`forecast_runs.used_synthetic = true`) dan mana dari data pilot.
+
 ## 3. Rekomendasi promosi
 
 Sumber data: `menu_forecast` (trend_score tertinggi), `analytics/menus` (klik WA minggu ini vs minggu lalu),

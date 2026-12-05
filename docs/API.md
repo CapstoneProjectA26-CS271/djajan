@@ -150,7 +150,7 @@ Semua menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (ta
 | GET | `/api/admin/analytics/menus` | ranking menu: view, klik WA, rasio |
 | GET | `/api/admin/analytics/channels` | per `utm_source`: kunjungan, klik WA, rasio |
 | GET | `/api/admin/analytics/variants` | per varian/gaya caption: klik WA, rasio (Promo Loop) |
-| GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu naik daun + perkiraan 7 hari + `wape`, `updated_at` |
+| GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu terurut (naik daun) + `wape` run, `updated_at`. Per menu `display_mode`: `'number'` → perkiraan 7 hari + WAPE menu; `'rank'` → hanya urutan, **tanpa** `predicted_clicks`. Bila `wape` run > 0.25 atau `null`, semua menu `'rank'` (lihat `docs/AI_SPEC.md`, "Prediksi") |
 | GET | `/api/admin/analytics/posting-time` | jam tersibuk & rekomendasi per kanal |
 | GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
