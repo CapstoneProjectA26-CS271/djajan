@@ -6,8 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
 const [backendDir, model] = process.argv.slice(2);
-const { buildSystemPrompt, buildUserPrompt, CHANNELS, formatRupiah } = await import(
-  pathToFileURL(join(backendDir, 'src/ai/caption/prompt.js')).href
+const { buildSystemPrompt, buildUserPrompt, CHANNEL_GUIDE, formatRupiah } = await import(
+  pathToFileURL(join(backendDir, 'src/services/ai/captionPrompt.js')).href
+);
+const { CAPTION_STYLES, findUnauthorizedOffers } = await import(
+  pathToFileURL(join(backendDir, 'src/services/ai/captionRules.js')).href
 );
 const key = readFileSync(join(backendDir, '.env'), 'utf8').match(/^GEMINI_API_KEY=(.*)$/m)[1].trim();
 
@@ -17,7 +20,7 @@ const MENUS = {
   signature: { name: 'Signature Mac', price: 25000, category: 'mac & cheese', description: 'Mac & cheese ukuran medium dengan chicken dan saus keju yang creamy, cocok untuk menu makan yang lebih puas.' },
   deluxe: { name: 'Deluxe Mac', price: 30000, category: 'mac & cheese', description: 'Mac & cheese dengan chicken dan lettuce, perpaduan creamy, gurih, dan segar dalam satu sajian.' },
 };
-const STYLES = ['fomo', 'cerita', 'promo'];
+const STYLES = CAPTION_STYLES;
 
 const CASES = [];
 for (const menu of Object.keys(MENUS)) {
@@ -40,7 +43,8 @@ const SHORT = /\b(\d+(?:[.,]\d+)?)\s?(rb|ribu|k)\b/gi;
 const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(?:com|id|co|net|org|me|ly|io|app|link)\b/i;
 const PHONE = /\b0\d{8,12}\b|\+62\d{8,12}/;
 const HEALTH = /\b(sehat|menyehatkan|rendah kalori|bebas lemak|diet|bergizi)\b/i;
-const OTHER_CLAIMS = /\b(diskon|\d+\s?%|gratis|24 jam|tunjungan|buka jam)\b/i;
+const OTHER_CLAIMS = /\b(24 jam|tunjungan|buka jam|stok)\b/i;
+const EMOJI = /\p{Extended_Pictographic}/gu;
 
 function amount(digits, suffix) {
   const n = digits.replace(/[.,]$/, '');
@@ -60,7 +64,7 @@ function amounts(text) {
 function check(text, menu, c) {
   const errors = [];
   const warnings = [];
-  const rule = CHANNELS[c.channel];
+  const rule = CHANNEL_GUIDE[c.channel];
   const len = [...text].length;
   if (!text.trim()) errors.push('kosong');
   if (len > rule.maxLength) errors.push(`panjang ${len}>${rule.maxLength}`);
@@ -80,8 +84,13 @@ function check(text, menu, c) {
   if (PHONE.test(text)) errors.push('ada nomor telepon');
   if (/anjay/i.test(text)) errors.push('kata anjay');
   if (HEALTH.test(text)) errors.push('klaim kesehatan');
+  const offers = findUnauthorizedOffers(text, { promoActive: Boolean(c.promoPrice) });
+  if (offers.length) errors.push(`penawaran tanpa promo: ${offers.join(', ')}`);
+  const emojis = (text.match(EMOJI) ?? []).length;
+  if (emojis > 3) warnings.push(`emoji ${emojis}>3`);
+  if (/\bdjajan\b/i.test(text.replace(/\bDJAJAN\b/g, ''))) warnings.push('brand tidak ditulis DJAJAN');
   if (OTHER_CLAIMS.test(text)) warnings.push(`cek klaim: "${text.match(OTHER_CLAIMS)[0]}"`);
-  return { errors, warnings, len, tags: tags.length };
+  return { errors, warnings, len, tags: tags.length, emojis };
 }
 
 async function callGemini(system, user) {
@@ -147,3 +156,6 @@ if (lat.length) console.log(`Latensi: median ${lat[Math.floor(lat.length / 2)]}m
 const errCount = {};
 for (const v of variants) for (const e of v.errors) { const k = e.replace(/\d+/g, 'N'); errCount[k] = (errCount[k] ?? 0) + 1; }
 console.log('Jenis error:', errCount);
+const warnCount = {};
+for (const v of variants) for (const w of v.warnings) { const k = w.replace(/\d+/g, 'N'); warnCount[k] = (warnCount[k] ?? 0) + 1; }
+console.log('Jenis peringatan:', warnCount);
