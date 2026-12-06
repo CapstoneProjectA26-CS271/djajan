@@ -1,0 +1,30 @@
+[
+  {
+    "daily_views": 25,
+    "name": "Classic Mac",
+    "slug": "classic-mac",
+    "trend": 0.0,
+    "wa_rate": 0.12
+  },
+  {
+    "daily_views": 25,
+    "name": "Royale Mac",
+    "slug": "royale-mac",
+    "trend": 0.0,
+    "wa_rate": 0.12
+  },
+  {
+    "daily_views": 25,
+    "name": "Signature Mac",
+    "slug": "signature-mac",
+    "trend": 0.0,
+    "wa_rate": 0.12
+  },
+  {
+    "daily_views": 25,
+    "name": "Deluxe Mac",
+    "slug": "deluxe-mac",
+    "trend": 0.0,
+    "wa_rate": 0.12
+  }
+]
