@@ -17,7 +17,7 @@ SUPABASE_CA_PATH = Path(__file__).resolve().parent.parent / "backend" / "certs" 
 
 def get_database_url() -> str | None:
     """Ambil URL database: utamakan FORECAST_DB_URL (GitHub Actions), lalu DATABASE_URL (lokal)."""
-    return os.environ.get("DATABASE_URL")
+    return os.environ.get("DATABASE_URL") or os.environ.get("FORECAST_DB_URL")
 
 
 def parse_bool_env(name: str, default: bool = False) -> bool:
