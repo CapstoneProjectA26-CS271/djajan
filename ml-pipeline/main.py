@@ -17,7 +17,7 @@ SUPABASE_CA_PATH = Path(__file__).resolve().parent.parent / "backend" / "certs" 
 
 def get_database_url() -> str | None:
     """Ambil URL database: utamakan FORECAST_DB_URL (GitHub Actions), lalu DATABASE_URL (lokal)."""
-    return os.environ.get("DATABASE_URL") or os.environ.get("FORECAST_DB_URL")
+    return os.environ.get("FORECAST_DB_URL") or os.environ.get("DATABASE_URL")
 
 
 def parse_bool_env(name: str, default: bool = False) -> bool:
@@ -111,6 +111,8 @@ def run_pipeline(conn, data_days: int, use_synthetic: bool) -> str:
                     f"Selesai hitung jam tersibuk: {rows_jam} baris disimpan "
                     f"(data {actual_days} hari dari jendela {data_days} hari)."
                 )
+
+                #TODO: integrate menu_forecast
 
                 if actual_days == 0 or rows_jam == 0:
                     status = "insufficient_data"
