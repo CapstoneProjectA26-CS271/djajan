@@ -8,6 +8,7 @@ import { menuRouter } from './routes/menus.js';
 import { adminMenuRouter } from './routes/adminMenus.js';
 import { adminUploadRouter } from './routes/adminUploads.js';
 import { adminAiRouter } from './routes/adminAi.js';
+import { adminAnalyticsRouter } from './routes/adminAnalytics.js';
 import { eventRouter } from './routes/events.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -38,6 +39,7 @@ app.use('/api/admin', requireAuth);
 app.use('/api/admin/menus', adminMenuRouter);
 app.use('/api/admin/uploads', adminUploadRouter);
 app.use('/api/admin/ai', adminAiRouter);
+app.use('/api/admin/analytics', adminAnalyticsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
