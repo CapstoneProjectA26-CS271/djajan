@@ -38,6 +38,41 @@ describe('generateWithGemini', () => {
     });
   });
 
+  it.each([
+    ['gemini-3.5-flash', undefined, { thinkingConfig: { thinkingLevel: 'low' } }],
+    ['gemini-3.5-flash', 'MINIMAL', { thinkingConfig: { thinkingLevel: 'minimal' } }],
+    ['gemini-4-argon', 'medium', { thinkingConfig: { thinkingLevel: 'medium' } }],
+  ])('sends thinkingLevel for %s (GEMINI_THINKING_LEVEL=%s)', async (model, level, expected) => {
+    vi.stubEnv('GEMINI_MODEL', model);
+    if (level) vi.stubEnv('GEMINI_THINKING_LEVEL', level);
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
+
+    await generateWithGemini(INPUT);
+
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1].body).generationConfig).toMatchObject(expected);
+  });
+
+  it.each(['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-test'])(
+    'does not send thinkingLevel for %s, which would reject it or has no version',
+    async (model) => {
+      vi.stubEnv('GEMINI_MODEL', model);
+      vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
+
+      await generateWithGemini(INPUT);
+
+      expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1].body).generationConfig).not.toHaveProperty('thinkingConfig');
+    },
+  );
+
+  it("passes the caller's abort signal to fetch", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
+    const { signal } = new AbortController();
+
+    await generateWithGemini({ ...INPUT, signal });
+
+    expect(vi.mocked(fetch).mock.calls[0][1].signal).toBe(signal);
+  });
+
   it('maps the assistant turn of a retry to the Gemini "model" role', async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { candidates: [{ content: { parts: [{ text: '{}' }] } }] }));
     const messages = [
@@ -68,7 +103,7 @@ describe('generateWithGemini', () => {
   it('reports a timeout', async () => {
     vi.mocked(fetch).mockRejectedValue(Object.assign(new Error('timeout'), { name: 'TimeoutError' }));
 
-    await expect(generateWithGemini(INPUT)).rejects.toThrow('tidak menjawab dalam 10000 ms');
+    await expect(generateWithGemini(INPUT)).rejects.toThrow('tidak menjawab dalam 15000 ms');
   });
 
   it('reports a blocked answer without text', async () => {
