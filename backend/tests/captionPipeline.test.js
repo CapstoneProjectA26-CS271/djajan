@@ -108,6 +108,19 @@ describe('draftCaptions', () => {
     expect(c).toMatchObject({ provider: 'gemini', content: GOOD[2] });
   });
 
+  // Issue #25: the prompt forbids persona names, but a provider can still write one.
+  it('never returns a caption that names a persona, even when the retry still does', async () => {
+    const withPersona = `Halo, Mijan di sini! ${GOOD[1]}`;
+    vi.mocked(generateWithGemini).mockResolvedValue(llmAnswer([GOOD[0], withPersona, GOOD[2]]));
+
+    const result = await draft();
+
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(generateWithGemini).mock.calls[1][0].messages[2].text).toContain('nama persona');
+    expect(result.variants[1]).toMatchObject({ provider: 'gemini', content: GOOD[1] });
+    for (const variant of result.variants) expect(variant.content).not.toMatch(/mijan|mijo|mimin/i);
+  });
+
   it('retries a caption with too many Suroboyoan words and takes the toned-down one', async () => {
     const heavy = 'Lapo rek? Mangan Signature Mac sing uenak iki ae, cuma Rp25.000, koen mesti seneng!';
     vi.mocked(generateWithGemini)

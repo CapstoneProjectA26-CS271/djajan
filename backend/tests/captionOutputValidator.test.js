@@ -59,6 +59,8 @@ describe('checkCaptionText', () => {
     ['a link', `${GOOD} djajan.id/menu`, 'tidak boleh ada tautan'],
     ['a phone number', `${GOOD} WA 0812-3456-7890`, 'tidak boleh ada nomor telepon'],
     ['an offer without a promo price', `${GOOD} Diskon spesial!`, 'tidak boleh menyebut penawaran tanpa harga promo: diskon'],
+    ['a persona name (issue #25)', `Halo, Mijan di sini! ${GOOD}`, 'jangan menyebut nama persona atau admin (Mijan)'],
+    ['another persona name', `${GOOD} Salam dari mimin`, 'jangan menyebut nama persona atau admin (mimin)'],
   ])('rejects %s', (_case, text, message) => {
     expect(checkCaptionText(text, instagram).join('; ')).toContain(message);
   });
@@ -83,6 +85,15 @@ describe('checkCaptionText', () => {
   });
 });
 
+describe('persona names', () => {
+  it.each(['Konco Njajan', 'Kang Njajan', 'njajanlah sebelum njajan itu dilarang', 'mijangan'])(
+    'does not flag %s',
+    (phrase) => {
+      expect(checkCaptionText(`${GOOD} ${phrase}`, instagram).join()).not.toContain('persona');
+    },
+  );
+});
+
 describe('repairCaptionText', () => {
   it('removes links and phone numbers and fixes a wrong price', () => {
     const repaired = repairCaptionText('Signature Mac cuma Rp5.000! Cek https://bit.ly/x atau 081234567890', instagram);
@@ -95,6 +106,13 @@ describe('repairCaptionText', () => {
   it('appends the price when it is missing', () => {
     const repaired = repairCaptionText('Signature Mac dari DJAJAN enak pol!', instagram);
     expect(repaired.endsWith('Cuma Rp25.000!')).toBe(true);
+  });
+
+  it('removes the sentence that names a persona (issue #25)', () => {
+    const repaired = repairCaptionText(`Halo, Mijo di sini! ${GOOD}`, instagram);
+
+    expect(repaired).toBe(GOOD);
+    expect(checkCaptionText(repaired, instagram)).toEqual([]);
   });
 
   it('cannot fix a missing name', () => {
