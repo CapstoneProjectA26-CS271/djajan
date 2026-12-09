@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { request } from './api'
 import { useLoad } from './use-load'
+import VisionImport from './VisionImport'
 
 const sessionKey = 'djajan-admin'
 const menuPath = '/admin/menus'
@@ -110,12 +111,16 @@ export function AdminLogin() {
   </main>
 }
 
-function MenuForm({ menu, onSave, onCancel, busy }) {
+function MenuForm({ menu, onSave, onCancel, busy, fromVision }) {
   const [available, setAvailable] = useState(menu.is_available)
-  return <form className="grid gap-4 rounded-xl bg-white p-4 sm:p-6" onSubmit={onSave}>
+  const nameInput = useRef(null)
+  useEffect(() => {
+    if (fromVision) nameInput.current?.focus()
+  }, [fromVision])
+  return <form className="grid gap-4 rounded-xl bg-white p-4 sm:p-6" onSubmit={onSave} aria-describedby={fromVision ? 'vision-review-note' : undefined}>
     <fieldset className="grid gap-4 sm:grid-cols-2" disabled={busy}>
       <legend className="mb-3 text-xl font-bold">{menu.id ? `Edit ${menu.name}` : 'Tambah menu'}</legend>
-      <label>Nama menu<input className={field} name="name" maxLength={100} defaultValue={menu.name} required /></label>
+      <label>Nama menu<input ref={nameInput} className={field} name="name" maxLength={100} defaultValue={menu.name} required /></label>
       <label>Kategori<input className={field} name="category" maxLength={50} defaultValue={menu.category} required /></label>
       <label>Harga (Rp)<input className={field} name="price" type="number" min="1" max="10000000" step="1" defaultValue={menu.price} required /></label>
       <label>Foto menu (JPG, PNG, WebP · maks. 2 MB)<input className={field} name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
@@ -134,16 +139,29 @@ export function AdminMenus() {
   const { token, logout } = useOutletContext()
   const { data, error, loading, retry } = useLoad(menuPath, token, logout)
   const [selected, setSelected] = useState(null)
+  const [visionDraft, setVisionDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
 
-  async function mutate(action, success) {
+  function openMenu(menu, draft = null) {
+    setSelected(menu)
+    setVisionDraft(draft)
+    setNotice(null)
+  }
+
+  function closeMenu() {
+    setSelected(null)
+    setVisionDraft(null)
+  }
+
+  async function mutate(action, success, onSuccess) {
     setBusy(true)
     setNotice(null)
     try {
       await action()
       retry()
-      setSelected(null)
+      onSuccess?.()
+      closeMenu()
       setNotice({ text: success })
     } catch (cause) {
       if (cause.status === 401) logout()
@@ -179,15 +197,23 @@ export function AdminMenus() {
       } else {
         await request(menuPath, { token, method: 'POST', body })
       }
-    }, 'Menu berhasil disimpan.')
+    }, 'Menu berhasil disimpan.', visionDraft?.onSaved)
   }
   return <main className="frame grid gap-5 py-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-3xl font-black">Kelola menu</h1>
-      <button className="action" disabled={busy} onClick={() => { setSelected(emptyMenu); setNotice(null) }}>Tambah menu</button>
+      <button className="action" disabled={busy} onClick={() => openMenu(emptyMenu)}>Tambah menu</button>
     </div>
     {notice && <p role={notice.error ? 'alert' : 'status'} className={notice.error ? 'text-red-800' : 'text-green-800'}>{notice.text}</p>}
-    {selected && <MenuForm key={selected.id || 'new'} menu={selected} onSave={save} busy={busy} onCancel={() => setSelected(null)} />}
+    <VisionImport token={token} onUnauthorized={logout} formOpen={Boolean(selected)} onReview={(item, draft) => {
+      openMenu({ ...emptyMenu, name: item.name, price: item.price ?? '' }, draft)
+    }} />
+    {selected && <>
+      {visionDraft && <p id="vision-review-note" role="status" className="text-sm text-stone-700">
+        Periksa nama dan harga dari foto, lalu isi kategori sebelum menyimpan.
+      </p>}
+      <MenuForm key={visionDraft?.key ?? selected.id ?? 'new'} menu={selected} onSave={save} busy={busy} onCancel={closeMenu} fromVision={Boolean(visionDraft)} />
+    </>}
     {loading && <p role="status">Memuat daftar menu…</p>}
     {error && <p role="alert">{error.message} <button className={secondary} onClick={retry}>Coba lagi</button></p>}
     {data?.menus.length === 0 && <p>Belum ada menu. Pilih Tambah menu untuk memulai.</p>}
@@ -199,7 +225,7 @@ export function AdminMenus() {
           <p className="text-sm">{menu.is_available ? 'Tersedia' : 'Tidak tersedia'}</p>
         </div>
         <div className="flex gap-2">
-          <button className={secondary} disabled={busy} onClick={() => { setSelected(menu); setNotice(null) }}>Edit</button>
+          <button className={secondary} disabled={busy} onClick={() => openMenu(menu)}>Edit</button>
           <button className={`${secondary} text-red-800`} disabled={busy} onClick={() => {
             if (window.confirm(`Hapus ${menu.name} dari katalog?`)) void mutate(() => request(`${menuPath}/${menu.id}`, { token, method: 'DELETE' }), 'Menu berhasil dihapus.')
           }}>Hapus</button>
