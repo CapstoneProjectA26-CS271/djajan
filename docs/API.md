@@ -158,12 +158,48 @@ Semua menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (ta
 
 | Method | Path | Data |
 |---|---|---|
-| GET | `/api/admin/analytics/summary` | total kunjungan, sesi, klik WA, rasio klik WA, tren harian |
-| GET | `/api/admin/analytics/menus` | ranking menu: view, klik WA, rasio |
-| GET | `/api/admin/analytics/channels` | per `utm_source`: kunjungan, klik WA, rasio |
-| GET | `/api/admin/analytics/variants` | per varian/gaya caption: klik WA, rasio (Promo Loop) |
+| GET | `/api/admin/analytics/summary` | sesi, klik WA, rasio, tren harian, kanal, menu, varian caption (satu request untuk Dashboard) |
 | GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu terurut (naik daun) + `wape` run, `updated_at`. Per menu `display_mode`: `'number'` → perkiraan 7 hari + WAPE menu; `'rank'` → hanya urutan, **tanpa** `predicted_clicks`. Bila `wape` run > 0.25 atau `null`, semua menu `'rank'` (lihat `docs/AI_SPEC.md`, "Prediksi") |
 | GET | `/api/admin/analytics/posting-time` | jam tersibuk & rekomendasi per kanal |
 | GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
 | GET | `/api/admin/forecast/runs?limit=5` | status run terakhir |
+
+Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/variants` di rencana awal digabung ke
+`summary` (keputusan 9 Des 2026), karena Dashboard memuat semuanya sekaligus.
+
+`GET /api/admin/analytics/summary?from=2026-12-10&to=2026-12-16&include_synthetic=false` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "from": "2026-12-10", "to": "2026-12-16", "include_synthetic": false,
+    "sessions": 120, "wa_clicks": 18, "wa_click_rate": 0.15,
+    "trend": [ { "date": "2026-12-10", "sessions": 20, "wa_clicks": 3 } ],
+    "channels": [ { "source": "instagram", "sessions": 70, "wa_clicks": 12 } ],
+    "menus": [ { "menu_id": "uuid", "name": "Classic Mac", "views": 40, "wa_clicks": 9 } ],
+    "variants": [
+      {
+        "group_id": "uuid", "variant": "a", "style": "promo", "channel": "instagram",
+        "menu_id": "uuid", "menu_name": "Classic Mac", "created_at": "2026-12-10T03:00:00.000Z",
+        "sessions": 15, "wa_clicks": 4
+      }
+    ]
+  }
+}
+```
+- `from`/`to` wajib, tanggal kalender Asia/Jakarta (keduanya inklusif), maksimal 366 hari. `include_synthetic`
+  default `false`; bila `true` data sintetis ikut dihitung (Dashboard wajib memberi label).
+- `sessions`: jumlah `session_id` unik yang punya event dalam rentang. `wa_clicks`: jumlah event `wa_click`.
+  `wa_click_rate` = `wa_clicks / sessions`, `null` bila belum ada sesi.
+- `trend`: satu baris per hari dalam rentang, hari tanpa data bernilai 0. Sesi yang melewati tengah malam
+  terhitung di kedua hari, jadi jumlah `trend[].sessions` bisa sedikit lebih besar dari `sessions`.
+- `channels` (**atribusi first-touch**): tiap sesi masuk ke `utm_source` event pertamanya dalam rentang, dan semua
+  klik WA sesi itu ikut ke kanal yang sama. Jumlah `channels[].sessions` = `sessions`. Tanpa UTM = `direct`. Urut
+  sesi terbanyak.
+- `menus`: semua menu yang belum dihapus, termasuk yang belum punya event. `views` = jumlah `menu_view`. Urut klik
+  WA terbanyak, lalu `views`.
+- `variants`: 10 grup caption terbaru yang **dibuat** dalam rentang, satu baris per varian (urut grup terbaru, lalu
+  `variant`). Kunjungan dicocokkan lewat `utm_content` caption (`<8 karakter group_id>-<varian>`), dihitung dari
+  event dalam rentang. Varian yang belum dikunjungi tetap muncul dengan 0.
+- 400: tanggal tidak valid, `from` setelah `to`, atau rentang > 366 hari.

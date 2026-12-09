@@ -21,6 +21,7 @@ tags:
   - name: events
   - name: admin-menu
   - name: admin-ai
+  - name: admin-analytics
 
 paths:
   /health:
@@ -446,6 +447,86 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/admin/analytics/summary:
+    get:
+      tags: [admin-analytics]
+      summary: Ringkasan analitik untuk Dashboard
+      description: |
+        Tanggal kalender Asia/Jakarta (inklusif), maksimal 366 hari. Kanal memakai atribusi first-touch, jadi
+        jumlah sesi per kanal sama dengan `sessions`. `variants` berisi 10 grup caption terbaru yang dibuat dalam
+        rentang, satu baris per varian. Definisi lengkap di docs/API.md.
+      operationId: getAnalyticsSummary
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: include_synthetic, in: query, required: false, schema: { type: string, enum: ['true', 'false'], default: 'false' } }
+      responses:
+        '200':
+          description: Ringkasan analitik
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [from, to, include_synthetic, sessions, wa_clicks, wa_click_rate, trend, channels, menus, variants]
+                        properties:
+                          from: { type: string, format: date }
+                          to: { type: string, format: date }
+                          include_synthetic: { type: boolean }
+                          sessions: { type: integer }
+                          wa_clicks: { type: integer }
+                          wa_click_rate: { type: [number, 'null'] }
+                          trend:
+                            type: array
+                            items:
+                              type: object
+                              required: [date, sessions, wa_clicks]
+                              properties:
+                                date: { type: string, format: date }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+                          channels:
+                            type: array
+                            items:
+                              type: object
+                              required: [source, sessions, wa_clicks]
+                              properties:
+                                source: { type: string }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+                          menus:
+                            type: array
+                            items:
+                              type: object
+                              required: [menu_id, name, views, wa_clicks]
+                              properties:
+                                menu_id: { type: string, format: uuid }
+                                name: { type: string }
+                                views: { type: integer }
+                                wa_clicks: { type: integer }
+                          variants:
+                            type: array
+                            maxItems: 30
+                            items:
+                              type: object
+                              required: [group_id, variant, style, channel, menu_id, menu_name, created_at, sessions, wa_clicks]
+                              properties:
+                                group_id: { type: string, format: uuid }
+                                variant: { type: string, enum: [a, b, c] }
+                                style: { type: string }
+                                channel: { type: string, enum: [instagram, threads, whatsapp, facebook] }
+                                menu_id: { type: string, format: uuid }
+                                menu_name: { type: string }
+                                created_at: { type: string, format: date-time }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
 components:
   securitySchemes:
