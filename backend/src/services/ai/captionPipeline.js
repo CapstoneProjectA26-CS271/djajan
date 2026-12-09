@@ -195,7 +195,7 @@ export async function draftCaptions({
       style: variantStyle,
       content: fromLlm
         ? texts[index]
-        : buildTemplateCaption({ style: variantStyle, channel, name: menu.name, price: menu.price, promoPrice }),
+        : buildTemplateCaption({ style: variantStyle, channel, name: menu.name, price: menu.price, promoPrice, variantIndex: index }),
       provider: fromLlm ? provider : 'template',
     };
   });

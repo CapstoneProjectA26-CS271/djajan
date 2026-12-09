@@ -5,6 +5,8 @@
 export const DEFAULT_RECOMMENDATION_LIMIT = 3;
 // A forecast older than this is still used, but the owner is told.
 const STALE_FORECAST_DAYS = 3;
+// docs/AI_SPEC.md "Prediksi": above this run WAPE (or without one) no predicted number is shown, only the ranking.
+const MAX_DISPLAY_WAPE = 0.25;
 const DAY_MS = 86_400_000;
 
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
@@ -18,12 +20,24 @@ function changePercent(thisWeek, lastWeek) {
   return Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
 }
 
-function buildReasons({ trend, clicks }) {
+/**
+ * Whether a menu's predicted clicks may be shown: the run is accurate enough and the menu itself is not marked
+ * 'rank'. A trend without `display_mode` (older callers) follows the run alone.
+ */
+function showsPredictedNumber(run, trend) {
+  if (!run || !trend || run.wape === null || run.wape === undefined) return false;
+  if (Number(run.wape) > MAX_DISPLAY_WAPE) return false;
+  return trend.display_mode !== 'rank';
+}
+
+function buildReasons({ trend, clicks, showNumber }) {
   const reasons = [];
   if (trend && trend.trend_score > 0) {
     reasons.push(
-      `Prediksi tren naik (skor ${formatScore(trend.trend_score)}), perkiraan ` +
-        `${Math.round(trend.predicted_clicks)} klik WhatsApp di periode prediksi.`,
+      showNumber
+        ? `Prediksi tren naik (skor ${formatScore(trend.trend_score)}), perkiraan ` +
+            `${Math.round(trend.predicted_clicks)} klik WhatsApp di periode prediksi.`
+        : `Prediksi tren naik (skor ${formatScore(trend.trend_score)}).`,
     );
   }
   if (clicks.this_week > clicks.last_week) {
@@ -53,6 +67,9 @@ function buildNotes({ run, includeSynthetic, hasClicks, now }) {
     notes.push('Belum ada hasil prediksi yang sukses; rekomendasi hanya dari klik WhatsApp.');
   } else {
     if (run.used_synthetic) notes.push('Prediksi terakhir masih memakai data sintetis.');
+    if (run.wape === null || run.wape === undefined || Number(run.wape) > MAX_DISPLAY_WAPE) {
+      notes.push('Akurasi prediksi belum cukup, jadi angka perkiraan klik disembunyikan; menu hanya diurutkan.');
+    }
     const ageDays = run.finished_at ? (now - new Date(run.finished_at).getTime()) / DAY_MS : null;
     if (ageDays !== null && ageDays > STALE_FORECAST_DAYS) {
       notes.push(`Prediksi terakhir sudah ${Math.floor(ageDays)} hari; jalankan ulang agar lebih akurat.`);
@@ -70,7 +87,7 @@ function buildNotes({ run, includeSynthetic, hasClicks, now }) {
  * @param {{
  *   menus: { id: string, slug: string, name: string, price: number, image_url?: string|null }[],
  *   run?: { run_id: string, finished_at: Date|string|null, wape: number|string|null, used_synthetic: boolean }|null,
- *   trends?: { menu_id: string, trend_score: number, predicted_clicks: number }[],
+ *   trends?: { menu_id: string, trend_score: number, predicted_clicks: number, display_mode?: 'number'|'rank' }[],
  *   waClicks?: { menu_id: string, this_week: number, last_week: number }[],
  *   postingHours?: { channel: string, hour: number, clicks: number }[],
  *   includeSynthetic?: boolean, limit?: number, now?: number,
@@ -116,16 +133,20 @@ export function rankPromotions({
       wape: run.wape === null ? null : Number(run.wape),
       used_synthetic: run.used_synthetic,
     },
-    recommendations: candidates.map(({ menu, trend, clicks }) => ({
-      menu: { id: menu.id, slug: menu.slug, name: menu.name, price: menu.price, image_url: menu.image_url ?? null },
-      trend_score: trend?.trend_score ?? null,
-      predicted_clicks: trend ? Math.round(trend.predicted_clicks) : null,
-      wa_clicks_this_week: clicks.this_week,
-      wa_clicks_last_week: clicks.last_week,
-      wa_clicks_change_percent: changePercent(clicks.this_week, clicks.last_week),
-      reasons: buildReasons({ trend, clicks }),
-      caption_request: { menu_id: menu.id, trend_hint: true },
-    })),
+    recommendations: candidates.map(({ menu, trend, clicks }) => {
+      const showNumber = showsPredictedNumber(run, trend);
+      return {
+        menu: { id: menu.id, slug: menu.slug, name: menu.name, price: menu.price, image_url: menu.image_url ?? null },
+        trend_score: trend?.trend_score ?? null,
+        predicted_clicks: trend && showNumber ? Math.round(trend.predicted_clicks) : null,
+        display_mode: showNumber ? 'number' : 'rank',
+        wa_clicks_this_week: clicks.this_week,
+        wa_clicks_last_week: clicks.last_week,
+        wa_clicks_change_percent: changePercent(clicks.this_week, clicks.last_week),
+        reasons: buildReasons({ trend, clicks, showNumber }),
+        caption_request: { menu_id: menu.id, trend_hint: true },
+      };
+    }),
     posting_times: groupPostingHours(postingHours),
     notes: buildNotes({ run, includeSynthetic, hasClicks: waClicks.length > 0, now }),
   };
