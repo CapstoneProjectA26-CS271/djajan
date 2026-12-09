@@ -105,9 +105,9 @@ def resolve_rows(rows, placeholder_map):
                 event_type,
                 menu_id,
                 row["utm_source"],
-                row["utm_medium"],
-                row["utm_campaign"],
-                row["utm_content"],
+                row["utm_medium"] or None,
+                row["utm_campaign"] or None,
+                row["utm_content"] or None,
                 True,
                 created_at,
             )
@@ -160,7 +160,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", default="events.csv",
                         help="File CSV hasil generator.")
-    parser.add_argument("--env-file", default="synthetic.env",
+    parser.add_argument("--env-file", default=".env.synthetic",
                         help="File env berisi SYNTHETIC_DB_URL. "
                         "Bila file tidak ada, dipakai variabel env "
                         "yang sudah diset.")
