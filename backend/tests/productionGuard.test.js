@@ -18,7 +18,7 @@ function runScript(script, args, input = '') {
   });
 }
 
-describe.each([['scripts/seed-menus.js'], ['scripts/migrate.js']])('%s against production', (script) => {
+describe.each([['scripts/seed-admin.js'], ['scripts/seed-menus.js'], ['scripts/migrate.js']])('%s against production', (script) => {
   it('refuses without --production', () => {
     const result = runScript(script, []);
 
