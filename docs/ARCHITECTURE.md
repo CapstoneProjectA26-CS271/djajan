@@ -44,7 +44,9 @@ Framework backend sudah diputuskan: **Express 5** (Node.js, ESM). Susunan `backe
   database lokal (`localhost`) tanpa TLS.
 - `middleware/`: helmet, CORS hanya untuk origin di `FRONTEND_URL` (boleh beberapa, dipisah koma), `express.json` (batas 100 kb), rate limiter siap pakai
   (login, `/api/events`, AI), handler 404, dan error handler terpusat berformat `success`/`fail`/`error` tanpa stack trace.
-- Di production `trust proxy` = 1 (Render berada di belakang satu proxy) agar IP klien untuk rate limit benar.
+- Di production `trust proxy` = 3 agar IP klien untuk rate limit benar. Diukur di Render 9 Des 2026: X-Forwarded-For
+  berisi `<klien>, <edge Cloudflare>, <load balancer Render 10.x>` dan koneksi masuk dari proxy lokal (`::1`).
+  Header X-Forwarded-For palsu dari klien ditaruh Cloudflare di depan, jadi tidak menggeser IP klien. Jangan pakai `true`.
 - Health check: `GET /health` (proses hidup) dan `GET /health/db` (`select 1` ke database).
 
 ## Alur 1 – Pengunjung membuka katalog
