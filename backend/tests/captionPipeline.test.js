@@ -221,6 +221,17 @@ describe('draftCaptions', () => {
     expect(result.provider).toBe('template');
   });
 
+  // Issue #25: with every provider down and one style, the three template variants were identical.
+  it('gives three different template captions for one style when no provider answers', async () => {
+    vi.mocked(isGeminiConfigured).mockReturnValue(false);
+    vi.mocked(isGroqConfigured).mockReturnValue(false);
+
+    const result = await draft({ style: 'promo' });
+
+    expect(result.variants.map((v) => v.provider)).toEqual(['template', 'template', 'template']);
+    expect(new Set(result.variants.map((v) => v.content)).size).toBe(3);
+  });
+
   it('retries a quick Groq 5xx once', async () => {
     vi.mocked(isGeminiConfigured).mockReturnValue(false);
     vi.mocked(isGroqConfigured).mockReturnValue(true);
