@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { channels, demoReport } from './dashboard-data'
 import { useLoad } from './use-load'
+import DashboardOutlook from './DashboardOutlook'
 
 const format = new Intl.NumberFormat('id-ID')
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 2 })
@@ -170,5 +171,6 @@ export default function Dashboard() {
         </section>
       </> : <p className={card}>Belum ada data pada periode ini.</p>}
     </>}
+    <DashboardOutlook demo={demo} token={token} logout={logout} />
   </main>
 }
