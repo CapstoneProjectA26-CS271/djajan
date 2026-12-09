@@ -12,12 +12,19 @@ export function isGeminiConfigured() {
   return Boolean(geminiApiKey && geminiModel);
 }
 
+// thinkingLevel exists from Gemini 3 on; Gemini 2.5 rejects it with HTTP 400, and an alias like
+// "gemini-flash-latest" has no version to check, so neither gets it.
+function supportsThinkingLevel(model) {
+  return Number(model.match(/^gemini-(\d+)/)?.[1]) >= 3;
+}
+
 /**
  * Sends a conversation and returns the model's text (expected to be JSON).
- * @param {{ system: string, messages: { role: 'user'|'assistant', text: string }[] }} input
+ * @param {{ system: string, messages: { role: 'user'|'assistant', text: string }[], signal?: AbortSignal }} input
+ *   signal: the caller's time budget; without it the call gets GEMINI_TIMEOUT_MS.
  */
-export async function generateWithGemini({ system, messages }) {
-  const { geminiApiKey, geminiModel } = readAiConfig();
+export async function generateWithGemini({ system, messages, signal = AbortSignal.timeout(GEMINI_TIMEOUT_MS) }) {
+  const { geminiApiKey, geminiModel, geminiThinkingLevel } = readAiConfig();
   if (!geminiApiKey) {
     throw new LlmError('GEMINI_API_KEY belum diisi');
   }
@@ -35,9 +42,14 @@ export async function generateWithGemini({ system, messages }) {
         systemInstruction: { parts: [{ text: system }] },
         // Gemini calls the assistant turn "model".
         contents: messages.map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', parts: [{ text }] })),
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.9 },
+        // Gemini 3.5 Flash thinks at "medium" by default: about 13 seconds for a caption. "low" answers in 3–7.
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.9,
+          ...(supportsThinkingLevel(geminiModel) && { thinkingConfig: { thinkingLevel: geminiThinkingLevel } }),
+        },
       }),
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      signal,
     });
   } catch (err) {
     throw networkError('Gemini', err, GEMINI_TIMEOUT_MS);

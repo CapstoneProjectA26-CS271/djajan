@@ -125,6 +125,7 @@ export function loadAiEnv(source) {
   return Object.freeze({
     geminiApiKey: source.GEMINI_API_KEY?.trim() || null,
     geminiModel: source.GEMINI_MODEL?.trim() || null,
+    geminiThinkingLevel: source.GEMINI_THINKING_LEVEL?.trim().toLowerCase() || 'low',
     groqApiKey: source.GROQ_API_KEY?.trim() || null,
     groqModel: source.GROQ_MODEL?.trim() || null,
   });

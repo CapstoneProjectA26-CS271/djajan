@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadDatabaseEnv, loadServerEnv, loadStorageEnv } from '../src/config/loadEnv.js';
+import { loadAiEnv, loadDatabaseEnv, loadServerEnv, loadStorageEnv } from '../src/config/loadEnv.js';
 
 const databaseVars = {
   DATABASE_URL: 'postgresql://djajan:djajan@localhost:5433/djajan',
@@ -62,6 +62,13 @@ describe('loadServerEnv', () => {
     expect(() => loadServerEnv({ ...serverVars, JWT_SECRET: 'x'.repeat(31) })).toThrow(
       /JWT_SECRET minimal 32 karakter/,
     );
+  });
+});
+
+describe('loadAiEnv', () => {
+  it('defaults GEMINI_THINKING_LEVEL to low and lower-cases a set value', () => {
+    expect(loadAiEnv({}).geminiThinkingLevel).toBe('low');
+    expect(loadAiEnv({ GEMINI_THINKING_LEVEL: ' Minimal ' }).geminiThinkingLevel).toBe('minimal');
   });
 });
 
