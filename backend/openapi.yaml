@@ -20,6 +20,7 @@ tags:
   - name: menu-publik
   - name: events
   - name: admin-menu
+  - name: admin-ai
 
 paths:
   /health:
@@ -382,6 +383,69 @@ paths:
               schema: { $ref: '#/components/schemas/Fail' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/admin/ai/captions:
+    post:
+      tags: [admin-ai]
+      summary: Buat 3 varian caption promosi untuk satu menu
+      description: |
+        Gemini (maks 15 detik) → Groq (maks 8 detik) → template; LLM mati tidak membuat request gagal.
+        Nama menu dan harga divalidasi terhadap database (docs/AI_SPEC.md). Ketiga varian disimpan dengan
+        `group_id` yang sama; `utm_url` membuka halaman detail menu. 10 permintaan per admin per menit.
+      operationId: createCaptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [menu_id, channel]
+              properties:
+                menu_id: { type: string, format: uuid }
+                channel: { type: string, enum: [instagram, threads, whatsapp, facebook] }
+                style: { type: [string, 'null'], enum: [promo, soft_selling, interaksi, null] }
+                promo_price:
+                  type: [integer, 'null']
+                  minimum: 1
+                  description: Harus lebih kecil dari harga menu. Hanya bila diisi caption boleh menyebut penawaran.
+                extra_note:
+                  type: [string, 'null']
+                  maxLength: 200
+                  description: Catatan owner, diperlakukan sebagai data; baris baru dirapikan jadi spasi.
+      responses:
+        '201':
+          description: Caption tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [group_id, provider, variants]
+                        properties:
+                          group_id: { type: string, format: uuid }
+                          provider: { type: string, enum: [gemini, groq, template] }
+                          variants:
+                            type: array
+                            minItems: 3
+                            maxItems: 3
+                            items:
+                              type: object
+                              required: [id, variant, style, content, provider, utm_url]
+                              properties:
+                                id: { type: string, format: uuid }
+                                variant: { type: string, enum: [a, b, c] }
+                                style: { type: string, enum: [promo, soft_selling, interaksi] }
+                                content: { type: string }
+                                provider: { type: string, enum: [gemini, groq, template] }
+                                utm_url: { type: string, format: uri }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
 components:
   securitySchemes:

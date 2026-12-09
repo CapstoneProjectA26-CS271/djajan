@@ -118,9 +118,11 @@ Upload foto (`POST /api/admin/uploads`):
 ```json
 { "menu_id": "uuid", "channel": "instagram", "style": "promo", "promo_price": 20000, "extra_note": "promo akhir pekan" }
 ```
-`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi). `style` opsional: `promo` | `soft_selling` |
-`interaksi`; tanpa `style` ketiga varian memakai ketiga gaya itu. Caption hanya boleh menyebut penawaran (gratis, diskon,
-promo X%, beli 1 gratis 1, dst.) bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons:
+`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi; baris baru dan karakter kontrol dirapikan
+jadi satu spasi). `style` opsional: `promo` | `soft_selling` | `interaksi`; tanpa `style` ketiga varian memakai ketiga
+gaya itu. `channel`: `instagram` | `threads` | `whatsapp` | `facebook`. `promo_price` opsional, bilangan bulat dan harus
+lebih kecil dari harga menu. Caption hanya boleh menyebut penawaran (gratis, diskon, promo X%, beli 1 gratis 1, dst.)
+bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 ```json
 {
   "status": "success",
@@ -128,11 +130,21 @@ promo X%, beli 1 gratis 1, dst.) bila `promo_price` diisi; aturannya di `docs/AI
     "group_id": "uuid",
     "provider": "gemini",
     "variants": [
-      { "id": "uuid", "variant": "a", "style": "promo", "content": "…Rp20.000…", "utm_url": "https://…?utm_source=instagram…&utm_content=3f9a1c2e-a" }
+      {
+        "id": "uuid", "variant": "a", "style": "promo", "content": "…Rp20.000…", "provider": "gemini",
+        "utm_url": "https://djajan.vercel.app/menu/royale-mac?utm_source=instagram&utm_medium=social&utm_campaign=royale-mac&utm_content=3f9a1c2e-a"
+      }
     ]
   }
 }
 ```
+- `provider` di `data` = sumber varian pertama yang bukan template; tiap varian punya `provider` sendiri
+  (`gemini` | `groq` | `template`), karena varian yang tetap salah setelah perbaikan diganti template.
+- `utm_url` membuka halaman detail menu di `PUBLIC_SITE_URL` (default: origin pertama `FRONTEND_URL`).
+- Waktu tunggu: Gemini maks 15 detik, lalu Groq maks 8 detik, lalu template (terburuk ±23 detik). LLM mati tidak
+  membuat request gagal: ketiga varian dari template.
+- 400: body tidak valid atau `promo_price` ≥ harga menu. 404: menu tidak ada/terhapus.
+  429: lebih dari 10 permintaan AI per admin per menit.
 
 `POST /api/admin/ai/vision/extract` respons:
 ```json

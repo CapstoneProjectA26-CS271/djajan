@@ -59,9 +59,11 @@ export const eventsSessionLimiter = createRateLimiter({
   message: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
 });
 
-// /api/admin/ai/*: protects the Gemini/Groq quota.
+// /api/admin/ai/*: protects the Gemini/Groq quota, 10 per admin per minute (docs/AI_SPEC.md). Keyed by admin id,
+// so requireAuth must run first.
 export const aiLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   limit: 10,
+  keyGenerator: (req) => `admin:${req.admin.id}`,
   message: 'Batas pemakaian AI tercapai. Coba lagi dalam 1 menit.',
 });

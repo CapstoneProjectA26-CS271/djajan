@@ -4,7 +4,7 @@ import { ClientError } from '../utils/errors.js';
 const MAX_PRICE = 10_000_000;
 const MAX_CATEGORY_LENGTH = 50;
 const MAX_IMAGE_URL_LENGTH = 2048;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function fail(message) {

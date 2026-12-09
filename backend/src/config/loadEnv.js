@@ -51,7 +51,23 @@ function readServerVars(source, errors) {
     errors.push(`JWT_SECRET minimal ${MIN_JWT_SECRET_LENGTH} karakter`);
   }
 
-  return { PORT: port, FRONTEND_ORIGINS: Object.freeze(frontendOrigins), JWT_SECRET: jwtSecret };
+  // Base of the links in captions (utm_url). Defaults to the first FRONTEND_URL, which is the public catalog.
+  let publicSiteUrl = frontendOrigins[0] ?? null;
+  const publicSiteValue = source.PUBLIC_SITE_URL?.trim();
+  if (publicSiteValue) {
+    try {
+      publicSiteUrl = new URL(publicSiteValue).origin;
+    } catch {
+      errors.push(`PUBLIC_SITE_URL tidak valid ("${publicSiteValue}"), contoh https://djajan.vercel.app`);
+    }
+  }
+
+  return {
+    PORT: port,
+    FRONTEND_ORIGINS: Object.freeze(frontendOrigins),
+    JWT_SECRET: jwtSecret,
+    PUBLIC_SITE_URL: publicSiteUrl,
+  };
 }
 
 const DEFAULT_STORAGE_BUCKET = 'menu-images';
