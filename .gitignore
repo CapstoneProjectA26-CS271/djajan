@@ -6,6 +6,8 @@
 *.key
 service-account*.json
 credentials*.json
+# Dokumen owner dan catatan pribadi (lokal saja)
+.private/
 
 # ===== Node.js (frontend & backend) =====
 node_modules/
