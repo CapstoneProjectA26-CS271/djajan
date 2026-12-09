@@ -24,6 +24,38 @@ describe('GET /health', () => {
   });
 });
 
+describe('temporary ipcheck log on /health', () => {
+  const ipcheckLines = (logSpy) =>
+    logSpy.mock.calls.map(([line]) => line).filter((line) => String(line).includes('"ipcheck"'));
+
+  it('logs GET /health?ipcheck=1 with header values cut to 200 characters', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    await request(app).get('/health?ipcheck=1').set('X-Forwarded-For', `203.0.113.7, ${'9'.repeat(5000)}`);
+
+    const lines = ipcheckLines(logSpy);
+    logSpy.mockRestore();
+    expect(lines).toHaveLength(1);
+    const entry = JSON.parse(lines[0]);
+    expect(entry.xff).toHaveLength(200);
+    expect(entry.xff.startsWith('203.0.113.7, ')).toBe(true);
+  });
+
+  it('does not log other methods, paths, or requests without ipcheck=1', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.mocked(pingDatabase).mockResolvedValue();
+
+    await request(app).post('/health?ipcheck=1');
+    await request(app).head('/health?ipcheck=1');
+    await request(app).get('/health/db?ipcheck=1');
+    await request(app).get('/health');
+
+    const lines = ipcheckLines(logSpy);
+    logSpy.mockRestore();
+    expect(lines).toEqual([]);
+  });
+});
+
 describe('GET /health/db', () => {
   beforeEach(() => {
     vi.mocked(pingDatabase).mockReset();
