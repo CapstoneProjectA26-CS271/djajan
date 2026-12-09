@@ -31,7 +31,6 @@ export const OWNER_EXAMPLES = [
 
 // Signature phrases from the owner's own past Instagram/Threads captions.
 export const BRAND_PHRASES = [
-  'Admin menyebut dirinya "Mijan".',
   'Sapaan pembeli: "Konco Njajan" atau "Kang Njajan".',
   'Tagline: "Njajanlah sebelum njajan itu dilarang".',
   'Suka plesetan tebak-tebakan, contoh: "Mangga, mangga apa yang bikin semua senang? MANGGAjak teman-teman…".',

@@ -108,6 +108,19 @@ describe('draftCaptions', () => {
     expect(c).toMatchObject({ provider: 'gemini', content: GOOD[2] });
   });
 
+  // Issue #25: the prompt forbids persona names, but a provider can still write one.
+  it('never returns a caption that names a persona, even when the retry still does', async () => {
+    const withPersona = `Halo, Mijan di sini! ${GOOD[1]}`;
+    vi.mocked(generateWithGemini).mockResolvedValue(llmAnswer([GOOD[0], withPersona, GOOD[2]]));
+
+    const result = await draft();
+
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(generateWithGemini).mock.calls[1][0].messages[2].text).toContain('nama persona');
+    expect(result.variants[1]).toMatchObject({ provider: 'gemini', content: GOOD[1] });
+    for (const variant of result.variants) expect(variant.content).not.toMatch(/mijan|mijo|mimin/i);
+  });
+
   it('retries a caption with too many Suroboyoan words and takes the toned-down one', async () => {
     const heavy = 'Lapo rek? Mangan Signature Mac sing uenak iki ae, cuma Rp25.000, koen mesti seneng!';
     vi.mocked(generateWithGemini)
@@ -219,6 +232,17 @@ describe('draftCaptions', () => {
 
     expect(generateWithGroq).toHaveBeenCalledTimes(1);
     expect(result.provider).toBe('template');
+  });
+
+  // Issue #25: with every provider down and one style, the three template variants were identical.
+  it('gives three different template captions for one style when no provider answers', async () => {
+    vi.mocked(isGeminiConfigured).mockReturnValue(false);
+    vi.mocked(isGroqConfigured).mockReturnValue(false);
+
+    const result = await draft({ style: 'promo' });
+
+    expect(result.variants.map((v) => v.provider)).toEqual(['template', 'template', 'template']);
+    expect(new Set(result.variants.map((v) => v.content)).size).toBe(3);
   });
 
   it('retries a quick Groq 5xx once', async () => {

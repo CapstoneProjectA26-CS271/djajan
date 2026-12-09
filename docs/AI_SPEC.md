@@ -61,6 +61,8 @@ Ditulis ulang di sini; dipakai sebagai few-shot internal.
    `backend/src/services/ai/captionRules.js` (gratis, free, diskon/disc, promo, potongan harga, cashback, voucher, kupon,
    bonus, flash sale, harga spesial/coret, hemat N, N% off, beli N gratis/dapat N, buy N get N, B1G1, BOGO).
    Kata makanan seperti "potongan chicken" atau "100% keju" tidak dianggap penawaran.
+6. Tidak menyebut nama persona atau admin (`Mijan`, `Mijo`, `Mimin`, sebagai kata utuh, huruf besar/kecil apa pun);
+   caption selalu bersuara sebagai DJAJAN (issue #25). Perbaikan deterministik membuang kalimat yang menyebutnya.
 
 Gagal → generate ulang 1x dengan pesan kesalahan spesifik → masih gagal → perbaiki deterministik
 (ganti harga dengan nilai DB) atau pakai template untuk varian itu. Catat `provider` di tabel `captions`.
