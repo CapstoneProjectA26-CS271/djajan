@@ -24,6 +24,25 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: [...env.FRONTEND_ORIGINS] }));
 app.use(express.json({ limit: '100kb' }));
 
+// TEMPORARY, remove after the trust proxy check (docs/DEPLOY.md): shows how Render forwards the client address,
+// so `trust proxy` can be set to the proven hop count. Only logs requests to /health?ipcheck=1.
+app.use('/health', (req, res, next) => {
+  if (req.query.ipcheck === '1') {
+    console.log(
+      JSON.stringify({
+        ipcheck: true,
+        ip: req.ip,
+        ips: req.ips,
+        remote: req.socket.remoteAddress,
+        xff: req.get('x-forwarded-for') ?? null,
+        xRealIp: req.get('x-real-ip') ?? null,
+        trueClientIp: req.get('true-client-ip') ?? null,
+        cfConnectingIp: req.get('cf-connecting-ip') ?? null,
+      }),
+    );
+  }
+  next();
+});
 app.use('/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/menus', menuRouter);
