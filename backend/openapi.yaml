@@ -453,7 +453,7 @@ paths:
       tags: [admin-analytics]
       summary: Ringkasan analitik untuk Dashboard
       description: |
-        Tanggal kalender Asia/Jakarta (inklusif), maksimal 366 hari. Kanal memakai atribusi first-touch, jadi
+        Tanggal kalender Asia/Jakarta (inklusif, paling awal 2000-01-01), maksimal 366 hari. Semua angka dari satu snapshot database. Kanal memakai atribusi first-touch, jadi
         jumlah sesi per kanal sama dengan `sessions`. `variants` berisi 10 grup caption terbaru yang dibuat dalam
         rentang, satu baris per varian. Definisi lengkap di docs/API.md.
       operationId: getAnalyticsSummary

@@ -1,16 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 
-vi.mock('../src/repositories/analyticsRepository.js', () => ({
-  getTotals: vi.fn(),
-  getDailyTrend: vi.fn(),
-  getChannels: vi.fn(),
-  getMenuStats: vi.fn(),
-  getCaptionVariantStats: vi.fn(),
-}));
+vi.mock('../src/repositories/analyticsRepository.js', () => ({ readSummarySnapshot: vi.fn() }));
 
 const { app } = await import('../src/app.js');
-const repo = await import('../src/repositories/analyticsRepository.js');
+const { readSummarySnapshot } = await import('../src/repositories/analyticsRepository.js');
 const { signAccessToken } = await import('../src/services/authService.js');
 const { validateSummaryQuery } = await import('../src/validators/analyticsValidator.js');
 
@@ -38,12 +32,12 @@ function summary(query = 'from=2026-12-10&to=2026-12-11') {
   return request(app).get(`${PATH}?${query}`).set('Authorization', AUTH);
 }
 
+function snapshot(totals = { sessions: 4, wa_clicks: 1 }) {
+  return { totals, trend: TREND, channels: CHANNELS, menus: MENUS, variants: VARIANTS };
+}
+
 beforeEach(() => {
-  vi.mocked(repo.getTotals).mockResolvedValue({ sessions: 4, wa_clicks: 1 });
-  vi.mocked(repo.getDailyTrend).mockResolvedValue(TREND);
-  vi.mocked(repo.getChannels).mockResolvedValue(CHANNELS);
-  vi.mocked(repo.getMenuStats).mockResolvedValue(MENUS);
-  vi.mocked(repo.getCaptionVariantStats).mockResolvedValue(VARIANTS);
+  vi.mocked(readSummarySnapshot).mockReset().mockResolvedValue(snapshot());
 });
 
 describe('GET /api/admin/analytics/summary', () => {
@@ -51,7 +45,7 @@ describe('GET /api/admin/analytics/summary', () => {
     const res = await request(app).get(`${PATH}?from=2026-12-10&to=2026-12-11`);
 
     expect(res.status).toBe(401);
-    expect(repo.getTotals).not.toHaveBeenCalled();
+    expect(readSummarySnapshot).not.toHaveBeenCalled();
   });
 
   it('returns totals, click rate, trend, channels, menus, and caption variants', async () => {
@@ -75,22 +69,22 @@ describe('GET /api/admin/analytics/summary', () => {
     });
   });
 
-  it('passes the range to every query, with synthetic data left out by default', async () => {
+  it('reads one snapshot for the range, with synthetic data left out by default', async () => {
     await summary();
 
-    const range = { from: '2026-12-10', to: '2026-12-11', includeSynthetic: false };
-    for (const query of Object.values(repo)) expect(query).toHaveBeenCalledWith(range);
+    expect(readSummarySnapshot).toHaveBeenCalledTimes(1);
+    expect(readSummarySnapshot).toHaveBeenCalledWith({ from: '2026-12-10', to: '2026-12-11', includeSynthetic: false });
   });
 
   it('includes synthetic data when asked', async () => {
     const res = await summary('from=2026-12-10&to=2026-12-11&include_synthetic=true');
 
     expect(res.body.data.include_synthetic).toBe(true);
-    expect(repo.getTotals).toHaveBeenCalledWith(expect.objectContaining({ includeSynthetic: true }));
+    expect(readSummarySnapshot).toHaveBeenCalledWith(expect.objectContaining({ includeSynthetic: true }));
   });
 
   it('answers a null click rate when there are no sessions', async () => {
-    vi.mocked(repo.getTotals).mockResolvedValue({ sessions: 0, wa_clicks: 0 });
+    vi.mocked(readSummarySnapshot).mockResolvedValue(snapshot({ sessions: 0, wa_clicks: 0 }));
 
     const res = await summary();
 
@@ -102,7 +96,16 @@ describe('GET /api/admin/analytics/summary', () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ status: 'fail', message: 'from tidak boleh setelah to' });
-    expect(repo.getTotals).not.toHaveBeenCalled();
+    expect(readSummarySnapshot).not.toHaveBeenCalled();
+  });
+
+  // JavaScript accepts year 0000 but PostgreSQL rejects it, which used to end in a 500.
+  it('answers 400, not 500, for year 0000', async () => {
+    const res = await summary('from=0000-01-01&to=0000-01-02');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 'fail', message: 'from tidak boleh sebelum 2000-01-01' });
+    expect(readSummarySnapshot).not.toHaveBeenCalled();
   });
 });
 
@@ -114,6 +117,7 @@ describe('validateSummaryQuery', () => {
     [{ from: '2026-12-01', to: '2026-02-30' }, 'to bukan tanggal yang valid'],
     [{ from: '2026-12-01', to: '2026-12-10', include_synthetic: 'ya' }, 'include_synthetic harus true atau false'],
     [{ from: '2025-01-01', to: '2026-01-02' }, 'Rentang tanggal maksimal 366 hari'],
+    [{ from: '1999-12-31', to: '2000-01-01' }, 'from tidak boleh sebelum 2000-01-01'],
   ])('rejects %o', (query, message) => {
     expect(() => validateSummaryQuery(query)).toThrow(message);
   });

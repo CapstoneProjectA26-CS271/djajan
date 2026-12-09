@@ -9,8 +9,8 @@ const EVENT_IN_RANGE = `e.created_at >= ${RANGE_START} AND e.created_at < ${RANG
 
 const params = ({ from, to, includeSynthetic }) => [from, to, includeSynthetic];
 
-export async function getTotals(range) {
-  const { rows } = await pool.query(
+async function getTotals(db, range) {
+  const { rows } = await db.query(
     `SELECT count(DISTINCT e.session_id)::int AS sessions,
             count(*) FILTER (WHERE e.event_type = 'wa_click')::int AS wa_clicks
      FROM events e
@@ -21,8 +21,8 @@ export async function getTotals(range) {
 }
 
 /** One row per day of the range, days without events included as zeros. */
-export async function getDailyTrend(range) {
-  const { rows } = await pool.query(
+async function getDailyTrend(db, range) {
+  const { rows } = await db.query(
     `WITH daily AS (
        SELECT (e.created_at AT TIME ZONE 'Asia/Jakarta')::date AS day,
               count(DISTINCT e.session_id)::int AS sessions,
@@ -46,8 +46,8 @@ export async function getDailyTrend(range) {
  * First-touch: each session counts once, for the utm_source of its first event in the range, so the channel
  * sessions add up to the total. Its WhatsApp clicks go to that same channel.
  */
-export async function getChannels(range) {
-  const { rows } = await pool.query(
+async function getChannels(db, range) {
+  const { rows } = await db.query(
     `WITH first_touch AS (
        SELECT DISTINCT ON (e.session_id) e.session_id, e.utm_source
        FROM events e
@@ -70,8 +70,8 @@ export async function getChannels(range) {
 }
 
 /** Every menu that is not deleted, also those without events, most WhatsApp clicks first. */
-export async function getMenuStats(range) {
-  const { rows } = await pool.query(
+async function getMenuStats(db, range) {
+  const { rows } = await db.query(
     `SELECT m.id AS menu_id, m.name,
             count(e.id) FILTER (WHERE e.event_type = 'menu_view')::int AS views,
             count(e.id) FILTER (WHERE e.event_type = 'wa_click')::int AS wa_clicks
@@ -89,8 +89,8 @@ export async function getMenuStats(range) {
  * The 10 newest caption groups made in the range, one row per variant. Visits are matched on the caption's
  * utm_content ('<group 8 chars>-<variant>'), counting events in the range.
  */
-export async function getCaptionVariantStats(range) {
-  const { rows } = await pool.query(
+async function getCaptionVariantStats(db, range) {
+  const { rows } = await db.query(
     `WITH recent_groups AS (
        SELECT group_id, min(created_at) AS created_at
        FROM captions
@@ -112,4 +112,27 @@ export async function getCaptionVariantStats(range) {
     params(range),
   );
   return rows;
+}
+
+/**
+ * Runs every summary query on one connection inside one REPEATABLE READ snapshot, so an event that arrives while the
+ * queries run is counted in all numbers or in none: the channel sessions always add up to `sessions`.
+ */
+export async function readSummarySnapshot(range) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const totals = await getTotals(client, range);
+    const trend = await getDailyTrend(client, range);
+    const channels = await getChannels(client, range);
+    const menus = await getMenuStats(client, range);
+    const variants = await getCaptionVariantStats(client, range);
+    await client.query('COMMIT');
+    return { totals, trend, channels, menus, variants };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }

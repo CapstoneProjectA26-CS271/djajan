@@ -1,20 +1,8 @@
-import {
-  getCaptionVariantStats,
-  getChannels,
-  getDailyTrend,
-  getMenuStats,
-  getTotals,
-} from '../repositories/analyticsRepository.js';
+import { readSummarySnapshot } from '../repositories/analyticsRepository.js';
 
 /** Everything the dashboard shows for one date range (docs/API.md, GET /api/admin/analytics/summary). */
 export async function getAnalyticsSummary(range) {
-  const [totals, trend, channels, menus, variants] = await Promise.all([
-    getTotals(range),
-    getDailyTrend(range),
-    getChannels(range),
-    getMenuStats(range),
-    getCaptionVariantStats(range),
-  ]);
+  const { totals, trend, channels, menus, variants } = await readSummarySnapshot(range);
 
   return {
     from: range.from,

@@ -188,7 +188,7 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
   }
 }
 ```
-- `from`/`to` wajib, tanggal kalender Asia/Jakarta (keduanya inklusif), maksimal 366 hari. `include_synthetic`
+- `from`/`to` wajib, tanggal kalender Asia/Jakarta (keduanya inklusif, paling awal 2000-01-01), maksimal 366 hari. `include_synthetic`
   default `false`; bila `true` data sintetis ikut dihitung (Dashboard wajib memberi label).
 - `sessions`: jumlah `session_id` unik yang punya event dalam rentang. `wa_clicks`: jumlah event `wa_click`.
   `wa_click_rate` = `wa_clicks / sessions`, `null` bila belum ada sesi.
@@ -202,4 +202,6 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
 - `variants`: 10 grup caption terbaru yang **dibuat** dalam rentang, satu baris per varian (urut grup terbaru, lalu
   `variant`). Kunjungan dicocokkan lewat `utm_content` caption (`<8 karakter group_id>-<varian>`), dihitung dari
   event dalam rentang. Varian yang belum dikunjungi tetap muncul dengan 0.
-- 400: tanggal tidak valid, `from` setelah `to`, atau rentang > 366 hari.
+- Semua angka dalam satu respons dihitung dari satu snapshot database (transaksi `REPEATABLE READ`), jadi event yang
+  masuk saat laporan dihitung ikut di semua angka atau tidak sama sekali.
+- 400: tanggal tidak valid atau sebelum 2000-01-01, `from` setelah `to`, atau rentang > 366 hari.

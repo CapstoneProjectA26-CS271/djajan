@@ -4,6 +4,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Same limit as the dashboard filter: at most 366 days, so a whole (leap) year fits.
 const MAX_RANGE_DAYS = 366;
+// Event data starts in 2026; the floor also keeps out year 0000, which JavaScript accepts but PostgreSQL rejects.
+const MIN_DATE = '2000-01-01';
 
 function fail(message) {
   throw new ClientError(message, 400);
@@ -18,6 +20,7 @@ function readDate(value, label) {
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
     fail(`${label} bukan tanggal yang valid`);
   }
+  if (value < MIN_DATE) fail(`${label} tidak boleh sebelum ${MIN_DATE}`);
   return date;
 }
 

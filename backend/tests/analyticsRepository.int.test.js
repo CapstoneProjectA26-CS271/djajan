@@ -7,7 +7,7 @@ import pg from 'pg';
 const ownerUrl = process.env.INTEGRATION_DATABASE_URL;
 if (ownerUrl) vi.stubEnv('DATABASE_URL', ownerUrl);
 
-const repo = await import('../src/repositories/analyticsRepository.js');
+const { readSummarySnapshot } = await import('../src/repositories/analyticsRepository.js');
 const { pool } = await import('../src/db/pool.js');
 
 const SESSION_PREFIX = 'int-analytics-';
@@ -76,12 +76,12 @@ describe.skipIf(!ownerUrl)('analytics repository (Asia/Jakarta days, first-touch
   });
 
   it('counts sessions and WhatsApp clicks inside the Jakarta days only, without synthetic data by default', async () => {
-    expect(await repo.getTotals(MARCH)).toEqual({ sessions: 2, wa_clicks: 1 });
-    expect(await repo.getTotals({ ...MARCH, includeSynthetic: true })).toEqual({ sessions: 3, wa_clicks: 2 });
+    expect((await readSummarySnapshot(MARCH)).totals).toEqual({ sessions: 2, wa_clicks: 1 });
+    expect((await readSummarySnapshot({ ...MARCH, includeSynthetic: true })).totals).toEqual({ sessions: 3, wa_clicks: 2 });
   });
 
   it('gives one trend row per Jakarta day, empty days as zeros', async () => {
-    expect(await repo.getDailyTrend(MARCH)).toEqual([
+    expect((await readSummarySnapshot(MARCH)).trend).toEqual([
       { date: '2031-03-01', sessions: 1, wa_clicks: 0 },
       { date: '2031-03-02', sessions: 1, wa_clicks: 1 },
       { date: '2031-03-03', sessions: 0, wa_clicks: 0 },
@@ -89,26 +89,26 @@ describe.skipIf(!ownerUrl)('analytics repository (Asia/Jakarta days, first-touch
   });
 
   it('puts each session and its clicks in the channel of its first event, so channels add up to sessions', async () => {
-    expect(await repo.getChannels(MARCH)).toEqual([
+    expect((await readSummarySnapshot(MARCH)).channels).toEqual([
       { source: 'instagram', sessions: 1, wa_clicks: 1 },
       { source: 'threads', sessions: 1, wa_clicks: 0 },
     ]);
-    const withSynthetic = await repo.getChannels({ ...MARCH, includeSynthetic: true });
-    expect(withSynthetic.reduce((sum, row) => sum + row.sessions, 0)).toBe(3);
+    const { totals, channels } = await readSummarySnapshot({ ...MARCH, includeSynthetic: true });
+    expect(channels.reduce((sum, row) => sum + row.sessions, 0)).toBe(totals.sessions);
   });
 
   it('lists menus that are not deleted, also without events', async () => {
-    const menus = await repo.getMenuStats(MARCH);
+    const menus = (await readSummarySnapshot(MARCH)).menus;
 
     expect(menus.find((row) => row.menu_id === menuId)).toEqual({
       menu_id: menuId, name: 'Uji Analitik', views: 1, wa_clicks: 1,
     });
     expect(menus.some((row) => row.menu_id === deletedMenuId)).toBe(false);
-    expect((await repo.getMenuStats(APRIL)).find((row) => row.menu_id === menuId)).toMatchObject({ views: 0 });
+    expect((await readSummarySnapshot(APRIL)).menus.find((row) => row.menu_id === menuId)).toMatchObject({ views: 0 });
   });
 
   it('reports the 10 newest caption groups of the range, one row per variant, matched on utm_content', async () => {
-    const variants = await repo.getCaptionVariantStats(APRIL);
+    const variants = (await readSummarySnapshot(APRIL)).variants;
 
     expect(new Set(variants.map((row) => row.group_id)).size).toBe(10);
     expect(variants.some((row) => row.group_id.startsWith('0a000000'))).toBe(false);
@@ -119,6 +119,6 @@ describe.skipIf(!ownerUrl)('analytics repository (Asia/Jakarta days, first-touch
       },
       expect.objectContaining({ group_id: newestGroup, variant: 'b', sessions: 0, wa_clicks: 0 }),
     ]);
-    expect(await repo.getCaptionVariantStats(MARCH)).toEqual([]);
+    expect((await readSummarySnapshot(MARCH)).variants).toEqual([]);
   });
 });
