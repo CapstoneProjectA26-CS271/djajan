@@ -32,8 +32,9 @@ Aturan yang dijaga (sesuai DATA_MODEL.md):
 Cara pakai (di laptop, di dalam folder ml-pipeline, venv aktif):
   python generate_synthetic_events.py --menus menus.json --out events.csv
 
-Isi menus.json: daftar menu dari seed:menus di repo (8 menu berlabel
-"[Data contoh]"). Contoh format ada di menus_template.json.
+Isi menus.json: daftar 4 menu Djajan, masing-masing berisi name, slug,
+daily_views, trend, dan wa_rate. File ini dibaca apa adanya; tidak
+ada file template terpisah.
 Hanya stdlib Python, tanpa pandas/numpy.
 """
 
@@ -127,9 +128,6 @@ def generate(menus, days, end_day, seed, daily_views_default):
                 if rng.random() < 0.45:
                     # page_view beranda: menu_id kosong.
                     session_rows.append(("page_view", ""))
-                if rng.random() < 0.30:
-                    # page_view halaman menu/katalog: menu_id terisi.
-                    session_rows.append(("page_view", menu["menu_id"]))
                 session_rows.append(("menu_view", menu["menu_id"]))
                 if rng.random() < float(menu.get("wa_rate", 0.12)):
                     session_rows.append(("wa_click", menu["menu_id"]))
