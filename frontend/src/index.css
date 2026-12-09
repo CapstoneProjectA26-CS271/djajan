@@ -235,7 +235,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Catalog menu section — 2x2 editorial showcase on desktop, compact + Vaul drawer on mobile */
+/* Catalog menu section: compact row cards so about three menus fit on one phone screen */
 .menu-section {
   @apply py-10 sm:py-16;
   scroll-margin-top: 1.5rem;
@@ -248,38 +248,34 @@ body {
   box-shadow: 2px 2px 0 var(--color-ink);
 }
 .menu-grid {
-  @apply grid grid-cols-1 gap-6 md:grid-cols-2;
+  @apply grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6;
 }
 .menu-card {
-  @apply relative flex h-full min-w-0 flex-col overflow-hidden rounded-(--radius-card) border-2 border-ink bg-white sm:flex-row;
+  @apply grid h-full min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3.5 gap-y-3 rounded-(--radius-card) border-2 border-ink bg-white p-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-5 sm:p-4;
   box-shadow: var(--shadow-hard-sm);
-  transition: box-shadow 180ms ease;
+  transition: transform 180ms ease, box-shadow 180ms ease;
 }
 .menu-card:hover, .menu-card:focus-within {
+  transform: translate(-2px, -2px);
   box-shadow: var(--shadow-hard);
 }
-.menu-card-media-wrap {
-  @apply relative block shrink-0 overflow-hidden border-b-2 border-ink sm:w-[44%] sm:border-r-2 sm:border-b-0;
+.menu-card-thumb {
+  @apply block aspect-square self-start overflow-hidden rounded-(--radius-media) border-2 border-ink sm:row-span-2;
 }
-.menu-card-media-wrap .menu-photo {
-  @apply h-full w-full rounded-none object-cover;
+.menu-card-info {
+  @apply flex min-w-0 flex-col self-center;
 }
-.menu-price-tag {
-  @apply absolute top-3 left-3 z-10 inline-flex items-center rounded-(--radius-pill) border-2 border-ink bg-ink px-3 py-1 font-display text-sm font-extrabold text-accent;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 2px 2px 0 var(--color-accent);
+.menu-card-title {
+  @apply font-display text-lg leading-tight font-extrabold tracking-tight sm:text-2xl;
+  overflow-wrap: anywhere;
 }
-.menu-card-body {
-  @apply flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5;
-}
-.menu-card-link { @apply block; overflow-wrap: anywhere; }
-.menu-card-link:hover h3 { @apply text-brand-dark underline decoration-2 underline-offset-4; }
-.menu-card-category {
-  @apply inline-block font-display text-xs font-extrabold tracking-wide text-brand-dark uppercase;
-}
+.menu-card-link:hover { @apply text-brand-dark underline decoration-2 underline-offset-4; }
+.menu-card-price { @apply mt-0.5 text-lg sm:mt-1 sm:text-xl; }
+.menu-card-desc { @apply mt-1.5 line-clamp-2 text-sm/snug text-ink/80; }
 .menu-card-actions {
-  @apply mt-4 flex items-center gap-2 border-t-2 border-dashed border-ink/15 pt-3.5;
+  @apply col-span-2 flex sm:col-span-1 sm:col-start-2 sm:self-end;
 }
+.menu-card-actions .menu-order { @apply w-full; }
 .menu-order {
   @apply inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-(--radius-control) border-2 border-ink bg-brand-dark px-3.5 py-2 text-sm font-extrabold text-white;
   box-shadow: 2px 2px 0 var(--color-ink);
@@ -294,11 +290,19 @@ body {
   transform: translate(1px, 1px);
   box-shadow: none;
 }
-.menu-secondary-btn {
-  @apply min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-(--radius-control) border-2 border-ink bg-brand-soft px-3.5 py-2 text-sm font-extrabold text-ink transition-colors hover:bg-accent;
-}
 .menu-order svg, .action svg { @apply shrink-0; }
 .order-note { @apply text-sm font-semibold text-ink/80; }
+
+/* Thumbnail without a photo: one macaroni tile from the ingredient sprite. Multiply drops the sprite's
+   white background into the accent colour; each card in a row of four picks a different macaroni. */
+.menu-thumb { @apply block size-full object-cover; }
+.menu-thumb-placeholder {
+  background: var(--color-accent) url('./catalog-ingredients.webp') var(--thumb-sprite, 0% 0%) / 400% 400% no-repeat;
+  background-blend-mode: multiply;
+}
+li:nth-child(4n + 2) .menu-thumb-placeholder { --thumb-sprite: 66.6667% 33.3333%; }
+li:nth-child(4n + 3) .menu-thumb-placeholder { --thumb-sprite: 33.3333% 66.6667%; }
+li:nth-child(4n + 4) .menu-thumb-placeholder { --thumb-sprite: 0% 100%; }
 
 .menu-photo { @apply aspect-4/3 w-full rounded-(--radius-media) object-cover; }
 .photo-placeholder {
@@ -324,8 +328,6 @@ body {
   letter-spacing: -.02em;
   opacity: .75;
 }
-.menu-grid > li:nth-child(even) .photo-placeholder { @apply bg-brand; }
-.menu-grid > li:nth-child(even) .photo-placeholder::before { transform: rotate(10deg) scale(1.3) scaleX(-1); }
 .photo-placeholder span {
   @apply rounded-(--radius-control) border-2 border-ink bg-brand-soft px-2.5 py-1 font-display text-xs font-extrabold sm:text-sm;
   box-shadow: 2px 2px 0 var(--color-ink);
@@ -333,19 +335,6 @@ body {
   max-width: 72%;
 }
 .menu-detail-card .photo-placeholder span { @apply px-3.5 py-1.5 text-lg sm:text-xl; }
-
-/* Vaul Bottom-Sheet Quick-View Drawer */
-.vaul-overlay {
-  @apply fixed inset-0 z-40 bg-ink/60 backdrop-blur-[2px];
-}
-.vaul-content {
-  @apply fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl border-t-2 border-x-2 border-ink bg-brand-soft outline-none;
-  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
-  box-shadow: 0 -10px 30px -10px rgb(58 26 6 / 35%);
-}
-.vaul-handle {
-  @apply mx-auto mt-3 mb-2 h-1.5 w-12 shrink-0 rounded-full bg-ink/30;
-}
 
 /* Menu detail page */
 .menu-detail-card {
@@ -382,17 +371,7 @@ body {
   box-shadow: var(--shadow-hard-sm);
 }
 .other-menu-thumb {
-  @apply size-16 shrink-0 overflow-hidden rounded-(--radius-control) border-2 border-ink;
-}
-.other-menu-thumb .menu-photo {
-  @apply h-full w-full rounded-none object-cover;
-}
-.other-menu-thumb .photo-placeholder {
-  @apply p-1.5;
-}
-.other-menu-thumb .photo-placeholder::after,
-.other-menu-thumb .photo-placeholder span {
-  display: none;
+  @apply block size-16 shrink-0 overflow-hidden rounded-(--radius-control) border-2 border-ink;
 }
 
 /* Mobile sticky WhatsApp bar on detail page */
@@ -454,9 +433,6 @@ body {
   @apply flex flex-col items-start justify-between gap-3 py-5 text-sm text-brand-soft sm:flex-row sm:items-center;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.catalog-home) { scroll-behavior: smooth; }
-}
 @media (prefers-reduced-motion: reduce) {
   .brand-ribbon-track {
     animation: none;

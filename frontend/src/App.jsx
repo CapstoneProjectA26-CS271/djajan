@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
-import { MotionConfig, motion } from 'motion/react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, Eye, MapPin, UserRound, X } from 'lucide-react'
-import { Drawer } from 'vaul'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useGSAP } from '@gsap/react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, MapPin, UserRound } from 'lucide-react'
+import { MOTION_OK, SmoothScroll } from './smooth-scroll'
 import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
@@ -64,6 +66,15 @@ function MenuPhoto({ menu, large = false }) {
   )
 }
 
+// Square thumbnail for lists; without a photo it shows a macaroni from the ingredient sprite, not the menu name,
+// because the name already sits next to it.
+function MenuThumb({ menu }) {
+  if (menu.image_url) {
+    return <img className="menu-thumb" src={menu.image_url} alt="" loading="lazy" width="192" height="192" />
+  }
+  return <span className="menu-thumb menu-thumb-placeholder" />
+}
+
 function BrandRibbon() {
   const items = [...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS]
   return (
@@ -80,144 +91,83 @@ function BrandRibbon() {
   )
 }
 
-function QuickViewDrawer({ menu, onClose }) {
+function MenuCard({ menu }) {
+  const detailPath = `/menu/${menu.slug}`
   return (
-    <Drawer.Root open={Boolean(menu)} onOpenChange={open => { if (!open) onClose() }}>
-      <Drawer.Portal>
-        <Drawer.Overlay className="vaul-overlay" />
-        <Drawer.Content className="vaul-content">
-          <div className="vaul-handle" aria-hidden="true" />
-          {menu && (
-            <div className="overflow-y-auto px-5 pt-2 pb-2">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="menu-category-badge">{formatCategory(menu.category)}</span>
-                  <Drawer.Title className="mt-2 font-display text-2xl leading-tight font-extrabold tracking-tight text-ink">
-                    {menu.name}
-                  </Drawer.Title>
-                </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Tutup pratinjau"
-                  className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-ink bg-white text-ink hover:bg-accent"
-                >
-                  <X size={18} strokeWidth={2.5} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="mt-4 overflow-hidden rounded-(--radius-media) border-2 border-ink">
-                <MenuPhoto menu={menu} large />
-              </div>
-              <p className="price mt-4 text-2xl">{rupiah.format(menu.price)}</p>
-              <Drawer.Description className="mt-2 text-sm leading-relaxed text-ink/90">
-                {menu.description}
-              </Drawer.Description>
-              <div className="mt-5 flex flex-col gap-2.5">
-                <OrderLink menu={menu} />
-                <Link
-                  to={`/menu/${menu.slug}`}
-                  onClick={onClose}
-                  className="menu-secondary-btn inline-flex w-full"
-                >
-                  Buka halaman detail <ArrowUpRight size={16} strokeWidth={2.5} aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          )}
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
-  )
-}
-
-function MenuCard({ menu, index, onQuickView }) {
-  return (
-    <motion.li
-      className="min-w-0"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, delay: Math.min(index * 0.05, 0.2), ease: [0.22, 1, 0.36, 1] }}
-    >
-      <motion.article
-        className="menu-card"
-        whileHover={{ y: -3 }}
-        transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-      >
-        <Link className="menu-card-media-wrap" to={`/menu/${menu.slug}`} aria-label={`Lihat detail ${menu.name}`}>
-          <span className="menu-price-tag">{rupiah.format(menu.price)}</span>
-          <MenuPhoto menu={menu} />
+    <li className="min-w-0">
+      <article className="menu-card">
+        {/* The title link is the accessible way in; the thumbnail is a mouse/touch shortcut only. */}
+        <Link className="menu-card-thumb" to={detailPath} tabIndex={-1} aria-hidden="true">
+          <MenuThumb menu={menu} />
         </Link>
-        <div className="menu-card-body">
-          <div>
-            <span className="menu-card-category">{formatCategory(menu.category)}</span>
-            <Link className="menu-card-link mt-1" to={`/menu/${menu.slug}`}>
-              <h3 className="text-2xl leading-tight font-extrabold tracking-tight">{menu.name}</h3>
-            </Link>
-            <p className="mt-2 text-sm/relaxed text-ink/85">{menu.description}</p>
-          </div>
-          <div className="menu-card-actions">
-            <OrderLink menu={menu} compact />
-            <button
-              type="button"
-              onClick={() => onQuickView(menu)}
-              className="menu-secondary-btn inline-flex size-11 px-0 sm:hidden"
-              aria-label={`Lihat cepat ${menu.name}`}
-              title={`Lihat cepat ${menu.name}`}
-            >
-              <Eye size={18} strokeWidth={2.5} aria-hidden="true" />
-            </button>
-            <Link
-              to={`/menu/${menu.slug}`}
-              className="menu-secondary-btn hidden size-11 px-0 sm:inline-flex"
-              aria-label={`Detail ${menu.name}`}
-              title={`Detail ${menu.name}`}
-            >
-              <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden="true" />
-            </Link>
-          </div>
+        <div className="menu-card-info">
+          <h3 className="menu-card-title">
+            <Link className="menu-card-link" to={detailPath}>{menu.name}</Link>
+          </h3>
+          <p className="price menu-card-price">{rupiah.format(menu.price)}</p>
+          <p className="menu-card-desc">{menu.description}</p>
         </div>
-      </motion.article>
-    </motion.li>
+        <div className="menu-card-actions">
+          <OrderLink menu={menu} compact />
+        </div>
+      </article>
+    </li>
   )
 }
 
 function Home() {
   const [category, setCategory] = useState('')
-  const [quickMenu, setQuickMenu] = useState(null)
+  const homeRef = useRef(null)
   const { data, loading, error, retry } = useLoad('/menus')
   const allMenus = data?.menus ?? []
   const categories = [...new Set(allMenus.map(menu => menu.category))]
   const menus = allMenus.filter(menu => !category || menu.category === category)
+  const menuKey = menus.map(menu => menu.slug).join()
   useEffect(() => { track('page_view') }, [])
 
+  useGSAP(() => {
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.timeline({ defaults: { ease: 'power3.out' } })
+        .from('.hero-copy > *', { y: 24, autoAlpha: 0, duration: 0.6, stagger: 0.08 })
+        .from('.hero-art', { scale: 0.92, autoAlpha: 0, duration: 0.7 }, '<0.1')
+        .from('.hero-cta', { y: 16, autoAlpha: 0, duration: 0.5 }, '<0.2')
+      gsap.to('.hero-food', {
+        yPercent: -8,
+        ease: 'none',
+        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+      })
+    })
+  }, { scope: homeRef })
+
+  useGSAP(() => {
+    if (!menuKey) return
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.set('.menu-card', { autoAlpha: 0, y: 28 })
+      ScrollTrigger.batch('.menu-card', {
+        start: 'top 92%',
+        once: true,
+        onEnter: cards => gsap.to(cards, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.08, ease: 'power3.out', clearProps: 'transform' }),
+      })
+    })
+  }, { scope: homeRef, dependencies: [menuKey], revertOnUpdate: true })
+
   return (
-    <main className="catalog-home">
+    <main className="catalog-home" ref={homeRef}>
       <section className="hero" aria-labelledby="catalog-title">
         <span className="catalog-ingredient hero-ingredient-chip" aria-hidden="true" />
         <span className="catalog-ingredient hero-ingredient-cheddar" aria-hidden="true" />
         <div className="frame hero-layout">
-          <motion.div
-            className="hero-copy"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div className="hero-copy">
             <h1 id="catalog-title">Mac &amp;<br />Cheese.</h1>
             <p className="mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">
               Creamy, cheesy, bikin happy.{allMenus.length > 0 && ` Mulai ${rupiah.format(Math.min(...allMenus.map(menu => menu.price)))}.`}
             </p>
-          </motion.div>
-          <motion.div
-            className="hero-art"
-            aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-          >
+          </div>
+          <div className="hero-art" aria-hidden="true">
             <img className="hero-splash" src={cheeseSplash} alt="" width="2172" height="724" />
             <img className="hero-food" src={heroMacCheese} alt="" width="1448" height="1086" fetchPriority="high" />
-          </motion.div>
-          <a className="action w-full justify-center gap-2 sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start" href="#menu">
+          </div>
+          <a className="hero-cta action w-full justify-center gap-2 sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start" href="#menu">
             Lihat menu
             <ArrowDown size={18} strokeWidth={2.5} aria-hidden="true" />
           </a>
@@ -237,14 +187,14 @@ function Home() {
           {loading && (
             <ul className="menu-grid mt-7" aria-busy="true" aria-label="Memuat menu">
               {[0, 1, 2, 3].map(index => (
-                <li key={index} className="overflow-hidden rounded-(--radius-card) border-2 border-ink/20 bg-white animate-pulse motion-reduce:animate-none">
-                  <div className="aspect-4/3 bg-accent/55" />
-                  <div className="p-5">
-                    <div className="h-4 w-24 rounded bg-brand-soft" />
-                    <div className="mt-2 h-6 w-2/3 rounded bg-accent/60" />
-                    <div className="mt-2.5 h-10 w-full rounded bg-brand-soft" />
-                    <div className="mt-4 h-11 w-full rounded-(--radius-control) bg-accent/55" />
+                <li key={index} className="menu-card border-ink/20 shadow-none animate-pulse motion-reduce:animate-none">
+                  <span className="menu-card-thumb bg-accent/55" />
+                  <div className="menu-card-info">
+                    <div className="h-5 w-2/3 rounded bg-accent/60" />
+                    <div className="mt-2 h-5 w-1/3 rounded bg-accent/60" />
+                    <div className="mt-2 h-8 w-full rounded bg-brand-soft" />
                   </div>
+                  <div className="menu-card-actions"><div className="h-11 w-full rounded-(--radius-control) bg-accent/55" /></div>
                 </li>
               ))}
             </ul>
@@ -268,14 +218,11 @@ function Home() {
           )}
           {menus.length > 0 && (
             <ul id="catalog-menu-grid" className="menu-grid mt-7" aria-label="Daftar menu">
-              {menus.map((menu, index) => (
-                <MenuCard key={menu.slug} menu={menu} index={index} onQuickView={setQuickMenu} />
-              ))}
+              {menus.map(menu => <MenuCard key={menu.slug} menu={menu} />)}
             </ul>
           )}
         </div>
       </section>
-      <QuickViewDrawer menu={quickMenu} onClose={() => setQuickMenu(null)} />
     </main>
   )
 }
@@ -288,7 +235,16 @@ function MenuDetail() {
   const menuId = menu?.id
   const otherMenus = (listData?.menus ?? []).filter(item => item.slug !== slug).slice(0, 3)
 
+  const detailRef = useRef(null)
+
   useEffect(() => { if (menuId) track('menu_view', menuId) }, [menuId])
+
+  useGSAP(() => {
+    if (!menuId) return
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.from('.menu-detail-card', { y: 24, autoAlpha: 0, duration: 0.55, ease: 'power3.out' })
+    })
+  }, { scope: detailRef, dependencies: [menuId], revertOnUpdate: true })
 
   if (loading) {
     return (
@@ -320,19 +276,14 @@ function MenuDetail() {
   if (!menu) return <NotFound />
 
   return (
-    <main className="frame pt-4 pb-10 sm:pt-6 sm:pb-14">
+    <main className="frame pt-4 pb-10 sm:pt-6 sm:pb-14" ref={detailRef}>
       <Link className="catalog-back" to="/">
         <span className="catalog-back-arrow" aria-hidden="true">
           <ArrowLeft size={18} strokeWidth={2.5} />
         </span>
         Kembali ke katalog
       </Link>
-      <motion.article
-        className="menu-detail menu-detail-card"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      >
+      <article className="menu-detail menu-detail-card">
         <MenuPhoto menu={menu} large />
         <div>
           <span className="menu-category-badge">{formatCategory(menu.category)}</span>
@@ -343,7 +294,7 @@ function MenuDetail() {
             <OrderLink menu={menu} />
           </div>
         </div>
-      </motion.article>
+      </article>
 
       {otherMenus.length > 0 && (
         <section className="mt-10 sm:mt-14" aria-labelledby="other-menus-title">
@@ -352,9 +303,9 @@ function MenuDetail() {
             {otherMenus.map(item => (
               <li key={item.slug}>
                 <Link className="other-menu-card" to={`/menu/${item.slug}`}>
-                  <div className="other-menu-thumb" aria-hidden="true">
-                    <MenuPhoto menu={item} />
-                  </div>
+                  <span className="other-menu-thumb" aria-hidden="true">
+                    <MenuThumb menu={item} />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-base font-extrabold text-ink">{item.name}</p>
                     <p className="price text-sm">{rupiah.format(item.price)}</p>
@@ -391,7 +342,7 @@ function NotFound() {
 
 function PublicLayout() {
   return (
-    <MotionConfig reducedMotion="user">
+    <SmoothScroll>
       <div className="catalog-layout" id="top">
         <header className="catalog-header">
           <div className="frame flex min-h-16 items-center justify-between">
@@ -449,7 +400,7 @@ function PublicLayout() {
           </div>
         </footer>
       </div>
-    </MotionConfig>
+    </SmoothScroll>
   )
 }
 
