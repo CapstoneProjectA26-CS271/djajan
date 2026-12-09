@@ -49,7 +49,9 @@ Framework backend sudah diputuskan: **Express 5** (Node.js, ESM). Susunan `backe
 
 ## Alur 1 – Pengunjung membuka katalog
 
-1. Pengunjung membuka `https://<frontend>/?utm_source=instagram&utm_medium=social&utm_campaign=<slug>&utm_content=<captionId>-<variant>`.
+1. Pengunjung membuka tautan caption, yaitu halaman detail menu:
+   `https://<frontend>/menu/<slug>?utm_source=instagram&utm_medium=social&utm_campaign=<slug>&utm_content=<group_id 8 karakter>-<variant>`.
+   Tautan bio medsos tanpa UTM membuka beranda. Tracker membaca UTM di halaman mana pun saat pertama dimuat.
 2. Frontend membuat/mengambil `session_id` acak (sessionStorage), menyimpan parameter UTM untuk sesi itu.
 3. Frontend memanggil `GET /api/menus` → backend membaca tabel `menus` → katalog tampil.
 4. Frontend mengirim event `page_view`, `menu_view`, `wa_click` ke `POST /api/events` (beserta UTM sesi).

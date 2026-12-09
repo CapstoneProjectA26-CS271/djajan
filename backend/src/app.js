@@ -7,6 +7,7 @@ import { authRouter } from './routes/auth.js';
 import { menuRouter } from './routes/menus.js';
 import { adminMenuRouter } from './routes/adminMenus.js';
 import { adminUploadRouter } from './routes/adminUploads.js';
+import { adminAiRouter } from './routes/adminAi.js';
 import { eventRouter } from './routes/events.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -55,6 +56,7 @@ app.use('/api/events', eventRouter);
 app.use('/api/admin', requireAuth);
 app.use('/api/admin/menus', adminMenuRouter);
 app.use('/api/admin/uploads', adminUploadRouter);
+app.use('/api/admin/ai', adminAiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

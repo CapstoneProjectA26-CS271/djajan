@@ -65,6 +65,22 @@ describe('loadServerEnv', () => {
   });
 });
 
+describe('PUBLIC_SITE_URL', () => {
+  it('defaults to the first FRONTEND_URL origin', () => {
+    const env = loadServerEnv({ ...serverVars, FRONTEND_URL: 'https://djajan.vercel.app,http://localhost:5173' });
+
+    expect(env.PUBLIC_SITE_URL).toBe('https://djajan.vercel.app');
+  });
+
+  it('uses its own value, reduced to the origin', () => {
+    expect(loadServerEnv({ ...serverVars, PUBLIC_SITE_URL: 'https://djajan.id/' }).PUBLIC_SITE_URL).toBe('https://djajan.id');
+  });
+
+  it('rejects a value that is not a URL', () => {
+    expect(() => loadServerEnv({ ...serverVars, PUBLIC_SITE_URL: 'djajan.id' })).toThrow(/PUBLIC_SITE_URL tidak valid/);
+  });
+});
+
 describe('loadAiEnv', () => {
   it('defaults GEMINI_THINKING_LEVEL to low and lower-cases a set value', () => {
     expect(loadAiEnv({}).geminiThinkingLevel).toBe('low');
