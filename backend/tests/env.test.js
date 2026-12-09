@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadDatabaseEnv, loadServerEnv, loadStorageEnv } from '../src/config/loadEnv.js';
+import { loadAiEnv, loadDatabaseEnv, loadServerEnv, loadStorageEnv } from '../src/config/loadEnv.js';
 
 const databaseVars = {
   DATABASE_URL: 'postgresql://djajan:djajan@localhost:5433/djajan',
@@ -62,6 +62,29 @@ describe('loadServerEnv', () => {
     expect(() => loadServerEnv({ ...serverVars, JWT_SECRET: 'x'.repeat(31) })).toThrow(
       /JWT_SECRET minimal 32 karakter/,
     );
+  });
+});
+
+describe('PUBLIC_SITE_URL', () => {
+  it('defaults to the first FRONTEND_URL origin', () => {
+    const env = loadServerEnv({ ...serverVars, FRONTEND_URL: 'https://djajan.vercel.app,http://localhost:5173' });
+
+    expect(env.PUBLIC_SITE_URL).toBe('https://djajan.vercel.app');
+  });
+
+  it('uses its own value, reduced to the origin', () => {
+    expect(loadServerEnv({ ...serverVars, PUBLIC_SITE_URL: 'https://djajan.id/' }).PUBLIC_SITE_URL).toBe('https://djajan.id');
+  });
+
+  it('rejects a value that is not a URL', () => {
+    expect(() => loadServerEnv({ ...serverVars, PUBLIC_SITE_URL: 'djajan.id' })).toThrow(/PUBLIC_SITE_URL tidak valid/);
+  });
+});
+
+describe('loadAiEnv', () => {
+  it('defaults GEMINI_THINKING_LEVEL to low and lower-cases a set value', () => {
+    expect(loadAiEnv({}).geminiThinkingLevel).toBe('low');
+    expect(loadAiEnv({ GEMINI_THINKING_LEVEL: ' Minimal ' }).geminiThinkingLevel).toBe('minimal');
   });
 });
 

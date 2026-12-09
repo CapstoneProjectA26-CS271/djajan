@@ -39,6 +39,9 @@ services:
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: menu-images
+      # Alamat katalog untuk tautan di caption (utm_url ke /menu/<slug>).
+      - key: PUBLIC_SITE_URL
+        value: https://djajan.vercel.app
       # Untuk caption dan AI Vision (T16, T17). Nama model dari env, tidak di-hardcode.
       - key: GEMINI_API_KEY
         sync: false

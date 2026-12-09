@@ -44,12 +44,34 @@ Framework backend sudah diputuskan: **Express 5** (Node.js, ESM). Susunan `backe
   database lokal (`localhost`) tanpa TLS.
 - `middleware/`: helmet, CORS hanya untuk origin di `FRONTEND_URL` (boleh beberapa, dipisah koma), `express.json` (batas 100 kb), rate limiter siap pakai
   (login, `/api/events`, AI), handler 404, dan error handler terpusat berformat `success`/`fail`/`error` tanpa stack trace.
-- Di production `trust proxy` = 1 (Render berada di belakang satu proxy) agar IP klien untuk rate limit benar.
+- Di production `trust proxy` = 3 agar IP klien untuk rate limit benar. Diukur di Render 9 Des 2026: X-Forwarded-For
+  berisi `<klien>, <edge Cloudflare>, <load balancer Render 10.x>` dan koneksi masuk dari proxy lokal (`::1`).
+  Header X-Forwarded-For palsu dari klien ditaruh Cloudflare di depan, jadi tidak menggeser IP klien. Jangan pakai `true`.
 - Health check: `GET /health` (proses hidup) dan `GET /health/db` (`select 1` ke database).
+
+### Keterbatasan keamanan yang diketahui (diterima untuk pilot)
+
+Dari security review 9 Des 2026. Risikonya dinilai rendah untuk skala pilot, dicatat supaya keputusan ini terlihat
+(bahan Project Brief). Tindak lanjut lain ada di issue #32–#35.
+
+- **Lockout akun bisa disalahgunakan.** 5 password salah mengunci akun admin selama 15 menit, dihitung per akun, bukan
+  per IP. Penyerang yang tahu email owner bisa terus mengunci akun dari banyak IP. Dampaknya hanya owner tidak bisa
+  login sementara (tidak ada data yang terbuka); katalog dan pencatatan event tetap jalan. Bila terjadi, owner menunggu
+  15 menit. Alternatif yang dipertimbangkan setelah pilot: lockout per kombinasi akun + IP, atau CAPTCHA.
+- **Status terkunci membuka keberadaan email.** Email yang tidak terdaftar selalu dibalas 401, sedangkan akun yang
+  terkunci dibalas 429 dengan pesan khusus. Setelah 5 percobaan, penyerang bisa tahu sebuah email terdaftar sebagai
+  admin. Panel admin hanya punya satu akun owner, jadi informasi ini bernilai rendah.
+- **Event analitik bisa dikirim dari situs mana pun.** `POST /api/events` sengaja menerima `text/plain` agar
+  `navigator.sendBeacon` bisa mengirim tanpa preflight CORS, sehingga halaman lain juga bisa mengirim event palsu.
+  Dibatasi rate limit per IP (60/menit) dan per `session_id` (30/menit), dan event tidak menyimpan identitas. Saat
+  menilai data pilot, lonjakan yang tidak wajar (banyak sesi dalam waktu sangat singkat, sumber UTM asing) perlu
+  diperiksa sebelum disimpulkan.
 
 ## Alur 1 – Pengunjung membuka katalog
 
-1. Pengunjung membuka `https://<frontend>/?utm_source=instagram&utm_medium=social&utm_campaign=<slug>&utm_content=<captionId>-<variant>`.
+1. Pengunjung membuka tautan caption, yaitu halaman detail menu:
+   `https://<frontend>/menu/<slug>?utm_source=instagram&utm_medium=social&utm_campaign=<slug>&utm_content=<group_id 8 karakter>-<variant>`.
+   Tautan bio medsos tanpa UTM membuka beranda. Tracker membaca UTM di halaman mana pun saat pertama dimuat.
 2. Frontend membuat/mengambil `session_id` acak (sessionStorage), menyimpan parameter UTM untuk sesi itu.
 3. Frontend memanggil `GET /api/menus` → backend membaca tabel `menus` → katalog tampil.
 4. Frontend mengirim event `page_view`, `menu_view`, `wa_click` ke `POST /api/events` (beserta UTM sesi).
