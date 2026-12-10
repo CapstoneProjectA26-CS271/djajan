@@ -61,13 +61,26 @@ Ditulis ulang di sini; dipakai sebagai few-shot internal.
    `backend/src/services/ai/captionRules.js` (gratis, free, diskon/disc, promo, potongan harga, cashback, voucher, kupon,
    bonus, flash sale, harga spesial/coret, hemat N, N% off, beli N gratis/dapat N, buy N get N, B1G1, BOGO).
    Kata makanan seperti "potongan chicken" atau "100% keju" tidak dianggap penawaran.
+6. Tidak menyebut nama persona atau admin (`Mijan`, `Mijo`, `Mimin`, sebagai kata utuh, huruf besar/kecil apa pun);
+   caption selalu bersuara sebagai DJAJAN (issue #25). Perbaikan deterministik membuang kalimat yang menyebutnya.
 
 Gagal → generate ulang 1x dengan pesan kesalahan spesifik → masih gagal → perbaiki deterministik
 (ganti harga dengan nilai DB) atau pakai template untuk varian itu. Catat `provider` di tabel `captions`.
 
 ### Fallback & batas
-Gemini → (timeout 8 dtk / 429 / 5xx) → Groq → template. Rate limit 10 permintaan/menit per admin.
-Cache hasil 10 menit berdasarkan hash (menu, channel, style, promo_price, extra_note).
+Gemini → Groq → template, dengan anggaran waktu per provider (AbortController), termasuk retry:
+- **Gemini maks 15 detik.** `gemini-3.5-flash` dengan `GEMINI_THINKING_LEVEL=low` biasanya menjawab 3–7 detik,
+  tapi sesekali macet 30–60 detik (uji 9 Des 2026); default Google (`medium`) ±13 detik.
+- **Groq maks 8 detik.** Lalu template. Terburuk ±23 detik.
+- Gemini: 429/5xx yang datang cepat dicoba ulang 1x bila sisa anggaran ≥ 2 detik. Groq: hanya 5xx; 429 Groq
+  langsung ke template, karena Free tier `openai/gpt-oss-120b` dibatasi 8K token/menit (juga 30 RPM, 1K RPD,
+  200K TPD) dan kuota menit itu tidak pulih dalam 8 detik. Timeout dan 4xx lain tidak dicoba ulang.
+- Retry karena validator (generate ulang 1x) memakai sisa anggaran provider yang sama.
+- Sumber caption tersimpan di `captions.provider`; latensi dan tiap panggilan LLM dicatat di log
+  (`"event":"caption_generated"`) karena tabel `captions` belum punya kolom latensi.
+
+Rate limit 10 permintaan/menit per admin. Cache hasil 10 menit berdasarkan hash (menu, channel, style, promo_price,
+extra_note) belum diterapkan.
 
 ## 2. AI Vision (ekstraksi menu dari foto)
 

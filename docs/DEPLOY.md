@@ -42,7 +42,8 @@ Semua nilai rahasia hanya di dashboard Render/Vercel/Supabase dan `backend/.env.
    ```
 
 6. **Akun admin owner** (setelah email owner diputuskan): isi `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env.prod`,
-   lalu jalankan `node --env-file=.env.prod scripts/seed-admin.js`. Owner mengganti password setelah login pertama.
+   lalu jalankan `node --env-file=.env.prod scripts/seed-admin.js --production` (diminta mengetik project ref).
+   Owner mengganti password setelah login pertama.
 
 Sebelum langkah 3–6, cek bahwa `DATABASE_URL` di `.env.prod` memakai ref **djajan-prod**, bukan ref `djajan-dev`.
 Kalau project prod dibuat ulang, ref-nya berubah: perbarui `DATABASE_URL`, `SUPABASE_URL`, dan

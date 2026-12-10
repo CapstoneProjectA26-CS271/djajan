@@ -118,9 +118,11 @@ Upload foto (`POST /api/admin/uploads`):
 ```json
 { "menu_id": "uuid", "channel": "instagram", "style": "promo", "promo_price": 20000, "extra_note": "promo akhir pekan" }
 ```
-`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi). `style` opsional: `promo` | `soft_selling` |
-`interaksi`; tanpa `style` ketiga varian memakai ketiga gaya itu. Caption hanya boleh menyebut penawaran (gratis, diskon,
-promo X%, beli 1 gratis 1, dst.) bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons:
+`extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi; baris baru dan karakter kontrol dirapikan
+jadi satu spasi). `style` opsional: `promo` | `soft_selling` | `interaksi`; tanpa `style` ketiga varian memakai ketiga
+gaya itu. `channel`: `instagram` | `threads` | `whatsapp` | `facebook`. `promo_price` opsional, bilangan bulat dan harus
+lebih kecil dari harga menu. Caption hanya boleh menyebut penawaran (gratis, diskon, promo X%, beli 1 gratis 1, dst.)
+bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 ```json
 {
   "status": "success",
@@ -128,11 +130,21 @@ promo X%, beli 1 gratis 1, dst.) bila `promo_price` diisi; aturannya di `docs/AI
     "group_id": "uuid",
     "provider": "gemini",
     "variants": [
-      { "id": "uuid", "variant": "a", "style": "promo", "content": "…Rp20.000…", "utm_url": "https://…?utm_source=instagram…&utm_content=3f9a1c2e-a" }
+      {
+        "id": "uuid", "variant": "a", "style": "promo", "content": "…Rp20.000…", "provider": "gemini",
+        "utm_url": "https://djajan.vercel.app/menu/royale-mac?utm_source=instagram&utm_medium=social&utm_campaign=royale-mac&utm_content=3f9a1c2e-a"
+      }
     ]
   }
 }
 ```
+- `provider` di `data` = sumber varian pertama yang bukan template; tiap varian punya `provider` sendiri
+  (`gemini` | `groq` | `template`), karena varian yang tetap salah setelah perbaikan diganti template.
+- `utm_url` membuka halaman detail menu di `PUBLIC_SITE_URL` (default: origin pertama `FRONTEND_URL`).
+- Waktu tunggu: Gemini maks 15 detik, lalu Groq maks 8 detik, lalu template (terburuk ±23 detik). LLM mati tidak
+  membuat request gagal: ketiga varian dari template.
+- 400: body tidak valid atau `promo_price` ≥ harga menu. 404: menu tidak ada/terhapus.
+  429: lebih dari 10 permintaan AI per admin per menit.
 
 `POST /api/admin/ai/vision/extract` respons:
 ```json
@@ -146,12 +158,50 @@ Semua menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (ta
 
 | Method | Path | Data |
 |---|---|---|
-| GET | `/api/admin/analytics/summary` | total kunjungan, sesi, klik WA, rasio klik WA, tren harian |
-| GET | `/api/admin/analytics/menus` | ranking menu: view, klik WA, rasio |
-| GET | `/api/admin/analytics/channels` | per `utm_source`: kunjungan, klik WA, rasio |
-| GET | `/api/admin/analytics/variants` | per varian/gaya caption: klik WA, rasio (Promo Loop) |
+| GET | `/api/admin/analytics/summary` | sesi, klik WA, rasio, tren harian, kanal, menu, varian caption (satu request untuk Dashboard) |
 | GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu terurut (naik daun) + `wape` run, `updated_at`. Per menu `display_mode`: `'number'` → perkiraan 7 hari + WAPE menu; `'rank'` → hanya urutan, **tanpa** `predicted_clicks`. Bila `wape` run > 0.25 atau `null`, semua menu `'rank'` (lihat `docs/AI_SPEC.md`, "Prediksi") |
 | GET | `/api/admin/analytics/posting-time` | jam tersibuk & rekomendasi per kanal |
 | GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
 | GET | `/api/admin/forecast/runs?limit=5` | status run terakhir |
+
+Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/variants` di rencana awal digabung ke
+`summary` (keputusan 9 Des 2026), karena Dashboard memuat semuanya sekaligus.
+
+`GET /api/admin/analytics/summary?from=2026-12-10&to=2026-12-16&include_synthetic=false` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "from": "2026-12-10", "to": "2026-12-16", "include_synthetic": false,
+    "sessions": 120, "wa_clicks": 18, "wa_click_rate": 0.15,
+    "trend": [ { "date": "2026-12-10", "sessions": 20, "wa_clicks": 3 } ],
+    "channels": [ { "source": "instagram", "sessions": 70, "wa_clicks": 12 } ],
+    "menus": [ { "menu_id": "uuid", "name": "Classic Mac", "views": 40, "wa_clicks": 9 } ],
+    "variants": [
+      {
+        "group_id": "uuid", "variant": "a", "style": "promo", "channel": "instagram",
+        "menu_id": "uuid", "menu_name": "Classic Mac", "created_at": "2026-12-10T03:00:00.000Z",
+        "sessions": 15, "wa_clicks": 4
+      }
+    ]
+  }
+}
+```
+- `from`/`to` wajib, tanggal kalender Asia/Jakarta (keduanya inklusif, paling awal 2000-01-01), maksimal 366 hari. `include_synthetic`
+  default `false`; bila `true` data sintetis ikut dihitung (Dashboard wajib memberi label).
+- `sessions`: jumlah `session_id` unik yang punya event dalam rentang. `wa_clicks`: jumlah event `wa_click`.
+  `wa_click_rate` = `wa_clicks / sessions`, `null` bila belum ada sesi.
+- `trend`: satu baris per hari dalam rentang, hari tanpa data bernilai 0. Sesi yang melewati tengah malam
+  terhitung di kedua hari, jadi jumlah `trend[].sessions` bisa sedikit lebih besar dari `sessions`.
+- `channels` (**atribusi first-touch**): tiap sesi masuk ke `utm_source` event pertamanya dalam rentang, dan semua
+  klik WA sesi itu ikut ke kanal yang sama. Jumlah `channels[].sessions` = `sessions`. Tanpa UTM = `direct`. Urut
+  sesi terbanyak.
+- `menus`: semua menu yang belum dihapus, termasuk yang belum punya event. `views` = jumlah `menu_view`. Urut klik
+  WA terbanyak, lalu `views`.
+- `variants`: 10 grup caption terbaru yang **dibuat** dalam rentang, satu baris per varian (urut grup terbaru, lalu
+  `variant`). Kunjungan dicocokkan lewat `utm_content` caption (`<8 karakter group_id>-<varian>`), dihitung dari
+  event dalam rentang. Varian yang belum dikunjungi tetap muncul dengan 0.
+- Semua angka dalam satu respons dihitung dari satu snapshot database (transaksi `REPEATABLE READ`), jadi event yang
+  masuk saat laporan dihitung ikut di semua angka atau tidak sama sekali.
+- 400: tanggal tidak valid atau sebelum 2000-01-01, `from` setelah `to`, atau rentang > 366 hari.

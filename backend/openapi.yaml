@@ -20,6 +20,8 @@ tags:
   - name: menu-publik
   - name: events
   - name: admin-menu
+  - name: admin-ai
+  - name: admin-analytics
 
 paths:
   /health:
@@ -382,6 +384,149 @@ paths:
               schema: { $ref: '#/components/schemas/Fail' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/admin/ai/captions:
+    post:
+      tags: [admin-ai]
+      summary: Buat 3 varian caption promosi untuk satu menu
+      description: |
+        Gemini (maks 15 detik) → Groq (maks 8 detik) → template; LLM mati tidak membuat request gagal.
+        Nama menu dan harga divalidasi terhadap database (docs/AI_SPEC.md). Ketiga varian disimpan dengan
+        `group_id` yang sama; `utm_url` membuka halaman detail menu. 10 permintaan per admin per menit.
+      operationId: createCaptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [menu_id, channel]
+              properties:
+                menu_id: { type: string, format: uuid }
+                channel: { type: string, enum: [instagram, threads, whatsapp, facebook] }
+                style: { type: [string, 'null'], enum: [promo, soft_selling, interaksi, null] }
+                promo_price:
+                  type: [integer, 'null']
+                  minimum: 1
+                  description: Harus lebih kecil dari harga menu. Hanya bila diisi caption boleh menyebut penawaran.
+                extra_note:
+                  type: [string, 'null']
+                  maxLength: 200
+                  description: Catatan owner, diperlakukan sebagai data; baris baru dirapikan jadi spasi.
+      responses:
+        '201':
+          description: Caption tersimpan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [group_id, provider, variants]
+                        properties:
+                          group_id: { type: string, format: uuid }
+                          provider: { type: string, enum: [gemini, groq, template] }
+                          variants:
+                            type: array
+                            minItems: 3
+                            maxItems: 3
+                            items:
+                              type: object
+                              required: [id, variant, style, content, provider, utm_url]
+                              properties:
+                                id: { type: string, format: uuid }
+                                variant: { type: string, enum: [a, b, c] }
+                                style: { type: string, enum: [promo, soft_selling, interaksi] }
+                                content: { type: string }
+                                provider: { type: string, enum: [gemini, groq, template] }
+                                utm_url: { type: string, format: uri }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/admin/analytics/summary:
+    get:
+      tags: [admin-analytics]
+      summary: Ringkasan analitik untuk Dashboard
+      description: |
+        Tanggal kalender Asia/Jakarta (inklusif, paling awal 2000-01-01), maksimal 366 hari. Semua angka dari satu snapshot database. Kanal memakai atribusi first-touch, jadi
+        jumlah sesi per kanal sama dengan `sessions`. `variants` berisi 10 grup caption terbaru yang dibuat dalam
+        rentang, satu baris per varian. Definisi lengkap di docs/API.md.
+      operationId: getAnalyticsSummary
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: include_synthetic, in: query, required: false, schema: { type: string, enum: ['true', 'false'], default: 'false' } }
+      responses:
+        '200':
+          description: Ringkasan analitik
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [from, to, include_synthetic, sessions, wa_clicks, wa_click_rate, trend, channels, menus, variants]
+                        properties:
+                          from: { type: string, format: date }
+                          to: { type: string, format: date }
+                          include_synthetic: { type: boolean }
+                          sessions: { type: integer }
+                          wa_clicks: { type: integer }
+                          wa_click_rate: { type: [number, 'null'] }
+                          trend:
+                            type: array
+                            items:
+                              type: object
+                              required: [date, sessions, wa_clicks]
+                              properties:
+                                date: { type: string, format: date }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+                          channels:
+                            type: array
+                            items:
+                              type: object
+                              required: [source, sessions, wa_clicks]
+                              properties:
+                                source: { type: string }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+                          menus:
+                            type: array
+                            items:
+                              type: object
+                              required: [menu_id, name, views, wa_clicks]
+                              properties:
+                                menu_id: { type: string, format: uuid }
+                                name: { type: string }
+                                views: { type: integer }
+                                wa_clicks: { type: integer }
+                          variants:
+                            type: array
+                            maxItems: 30
+                            items:
+                              type: object
+                              required: [group_id, variant, style, channel, menu_id, menu_name, created_at, sessions, wa_clicks]
+                              properties:
+                                group_id: { type: string, format: uuid }
+                                variant: { type: string, enum: [a, b, c] }
+                                style: { type: string }
+                                channel: { type: string, enum: [instagram, threads, whatsapp, facebook] }
+                                menu_id: { type: string, format: uuid }
+                                menu_name: { type: string }
+                                created_at: { type: string, format: date-time }
+                                sessions: { type: integer }
+                                wa_clicks: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
 components:
   securitySchemes:

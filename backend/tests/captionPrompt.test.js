@@ -34,6 +34,15 @@ describe('buildSystemPrompt', () => {
     expect(buildSystemPrompt()).toBe(buildSystemPrompt());
   });
 
+  // Issue #25: the persona name leaked into captions. The prompt may only name it inside the ban itself.
+  it('never introduces a persona, and forbids naming one in the caption', () => {
+    const prompt = buildSystemPrompt();
+    const withoutBan = prompt.split('\n').filter((line) => !line.startsWith('- DILARANG menyebut nama persona'));
+
+    expect(prompt).toContain('DILARANG menyebut nama persona');
+    expect(withoutBan.join('\n')).not.toMatch(/mijan|mijo|mimin/i);
+  });
+
   it('states the hard rules', () => {
     const prompt = buildSystemPrompt();
     expect(prompt).toContain('DJAJAN');
