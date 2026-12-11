@@ -10,9 +10,10 @@ export class LlmError extends Error {
   }
 }
 
-// docs/AI_SPEC.md sets 8 seconds. Gemini gets 10: in docs/eval it often needed 5–8 seconds, so at 8 a slow but
-// good answer was thrown away for the backup. Groq usually answers in 3–6 seconds and keeps 8.
-export const GEMINI_TIMEOUT_MS = 10_000;
+// Time budget per provider for one caption request, retries included: Gemini, then Groq, then templates, so the
+// owner waits at most about 23 seconds. Gemini 3.5 Flash with thinking "low" usually answers in 3–7 seconds but
+// sometimes stalls for 30–60, which is what the budget cuts off. Groq usually answers in 3–6 seconds.
+export const GEMINI_TIMEOUT_MS = 15_000;
 export const GROQ_TIMEOUT_MS = 8000;
 
 /** Turns a fetch failure into an LlmError with a message for the server log. */

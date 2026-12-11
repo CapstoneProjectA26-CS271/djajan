@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { channels, demoReport } from './dashboard-data'
+import { channels, demoReport, reportFromSummary } from './dashboard-data'
 import { useLoad } from './use-load'
 
 const format = new Intl.NumberFormat('id-ID')
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 2 })
 const dayLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const captionDate = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
+const captionStyles = { promo: 'Promo', soft_selling: 'Soft selling', interaksi: 'Interaksi' }
 const card = 'min-w-0 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6'
 const control = 'mt-1 min-h-11 w-full rounded-xl border border-stone-400 bg-white px-3'
 const button = 'min-h-11 rounded-xl bg-ink px-4 text-sm font-bold text-white hover:bg-brand-dark'
@@ -30,7 +32,7 @@ function Channels({ data, total }) {
       {slices.filter(slice => slice.share >= .07).map(slice => <span key={slice.stop} className="absolute -translate-x-1/2 -translate-y-1/2 text-xs font-black text-white" style={{ left: `${50 + Math.sin(slice.angle) * 39}%`, top: `${50 - Math.cos(slice.angle) * 39}%` }}>{percent.format(slice.share)}</span>)}
     </div>
     <ul className="grid grid-cols-1 gap-2 border-t border-slate-200 pt-4 min-[360px]:grid-cols-2">
-      {data.map(row => <li key={row.name} className="rounded-lg bg-slate-100 px-2 py-2 text-sm">
+      {data.map(row => <li key={row.id ?? row.name} className="wrap-anywhere rounded-lg bg-slate-100 px-2 py-2 text-sm">
         <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full" style={{ backgroundColor: row.color }} />
         {row.name} <strong>{format.format(row.sessions)}</strong> <span className="text-slate-600">({percent.format(row.sessions / total)})</span>
       </li>)}
@@ -51,7 +53,7 @@ function Favorites({ menus }) {
     </div>
     <p className="mb-3 text-sm"><span className="font-bold text-ink">■ Klik Menu</span> <span className="ml-3 font-bold text-brand-dark">■ Klik WA</span></p>
     <ul className="grid gap-3">
-      {rows.map(menu => <li className="grid grid-cols-[minmax(5rem,32%)_1fr] items-center gap-2 text-sm" key={menu.name}>
+      {rows.map(menu => <li className="grid grid-cols-[minmax(5rem,32%)_1fr] items-center gap-2 text-sm" key={menu.id ?? menu.name}>
         <strong className="wrap-anywhere">{menu.name}</strong>
         <div className="grid gap-1">
           {[['views', 'Klik menu', 'bg-ink'], ['clicks', 'Klik WhatsApp', 'bg-brand']].map(([key, label, color]) =>
@@ -89,15 +91,39 @@ function Trend({ rows }) {
   </section>
 }
 
+function CaptionGroups({ groups }) {
+  return <section className={card}>
+    <h2 className="text-lg font-bold tracking-tight">Performa varian caption</h2>
+    {groups.length === 0
+      ? <p className="mt-2 text-sm text-stone-600">Belum ada data varian caption pada periode ini.</p>
+      : <ul className="mt-3 divide-y divide-stone-200">
+        {groups.map(group => <li key={group.id} className="py-3 first:pt-0 last:pb-0">
+          {group.menuName && <>
+            <h3 className="wrap-anywhere font-bold">{group.menuName}</h3>
+            <p className="mt-1 text-sm text-stone-600">{group.channel} · {captionDate.format(new Date(group.createdAt))} WIB</p>
+          </>}
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+            {group.variants.map(row => <li className="rounded-lg bg-slate-100 p-3 text-sm tabular-nums" key={row.name}>
+              <strong>Varian {row.name}</strong>
+              {row.style && <p className="text-stone-600">{captionStyles[row.style] ?? row.style}</p>}
+              <p>{format.format(row.clicks)} klik WA · {format.format(row.sessions)} sesi</p>
+              <p>{row.sessions ? percent.format(row.clicks / row.sessions) : '—'}</p>
+            </li>)}
+          </ul>
+        </li>)}
+      </ul>}
+  </section>
+}
+
 export default function Dashboard() {
   const { token, logout } = useOutletContext()
   const [filters, setFilters] = useState(defaults)
   const [period, setPeriod] = useState('month')
-  const [demo, setDemo] = useState(true)
+  const [demo, setDemo] = useState(false)
   const [error, setError] = useState('')
   const query = new URLSearchParams({ from: filters.from, to: filters.to, include_synthetic: 'false' })
   const live = useLoad(demo ? null : `/admin/analytics/summary?${query}`, token, logout)
-  const report = demo ? demoReport(filters) : null
+  const report = demo ? demoReport(filters) : live.data ? reportFromSummary(live.data) : null
   const title = filters.from === defaults.from && filters.to === defaults.to
     ? monthLabel.format(dateOf(filters.from))
     : `${dayLabel.format(dateOf(filters.from))} – ${dayLabel.format(dateOf(filters.to))} ${filters.to.slice(0, 4)}`
@@ -107,12 +133,12 @@ export default function Dashboard() {
     const form = new FormData(event.currentTarget)
     const from = period === 'custom' ? form.get('from') : defaults.from
     const to = period === 'custom' ? form.get('to') : defaults.to
-    if (from > to || dateOf(to) - dateOf(from) > 365 * 86400000) {
-      setError('Pilih rentang tanggal yang valid, maksimal 366 hari.')
+    if (from < '2000-01-01' || from > to || dateOf(to) - dateOf(from) > 365 * 86400000) {
+      setError('Pilih tanggal mulai dari tahun 2000 dengan rentang maksimal 366 hari.')
       return
     }
     setError('')
-    setFilters({ from, to, source: form.get('source') || '' })
+    setFilters({ from, to, source: demo ? form.get('source') || '' : '' })
   }
 
   return <main className="mx-auto grid max-w-[88rem] gap-5 px-4 py-6 sm:px-8 sm:py-8">
@@ -128,7 +154,7 @@ export default function Dashboard() {
     <details className="rounded-2xl border border-stone-200 bg-white px-4 py-3 sm:px-6">
       <summary className="min-h-11 cursor-pointer">
         <span className="inline-flex flex-col align-middle"><span className="text-xs font-bold uppercase tracking-wide text-brand-dark">Periode laporan</span><strong>{title}</strong></span>
-        <span className="ml-2 inline-block rounded-lg bg-brand-soft px-3 py-2 align-middle text-sm font-bold text-ink sm:float-right">Filter{filters.source ? ' · 1' : ''}</span>
+        <span className="ml-2 inline-block rounded-lg bg-brand-soft px-3 py-2 align-middle text-sm font-bold text-ink sm:float-right">Filter{demo && filters.source ? ' · 1' : ''}</span>
       </summary>
       <form className="mt-4 grid gap-3 border-t border-slate-200 pt-3" onSubmit={apply}>
         <label>Pilih bulan atau rentang waktu<select className={control} value={period} onChange={event => setPeriod(event.target.value)}><option value="month">Bulan ini</option><option value="custom">Rentang tanggal</option></select></label>
@@ -136,7 +162,7 @@ export default function Dashboard() {
           <label>Dari<input className={control} name="from" type="date" defaultValue={filters.from} required /></label>
           <label>Sampai<input className={control} name="to" type="date" defaultValue={filters.to} max={today} required /></label>
         </div>}
-        <label>Sumber kunjungan<select className={control} name="source" defaultValue={filters.source} disabled={!demo}><option value="">Semua sumber</option>{channels.map(([name]) => <option key={name}>{name}</option>)}</select></label>
+        {demo && <label>Sumber kunjungan<select className={control} name="source" defaultValue={filters.source}><option value="">Semua sumber</option>{channels.map(([name]) => <option key={name}>{name}</option>)}</select></label>}
         {error && <p role="alert" className="text-red-800">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3">
           <button className="min-h-11 px-3 underline" type="reset" onClick={() => { setPeriod('month'); setFilters({ ...defaults }); setError('') }}>Reset</button>
@@ -146,29 +172,23 @@ export default function Dashboard() {
     </details>
     {live.loading && <p role="status">Memuat analitik…</p>}
     {live.error && <p role="alert" className={card}>{live.error.status === 404 ? 'Layanan analitik belum tersedia.' : live.error.message} <button className={button} onClick={live.retry}>Coba lagi</button></p>}
-    {live.data && <p role="status" className={card}>Format laporan analitik menunggu kesepakatan kontrak API.</p>}
     {report && <>
-      <p className="w-fit rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand-dark">Data contoh{filters.source && ` · ${filters.source}`}</p>
+      {demo && <p className="w-fit rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand-dark">Data contoh{filters.source && ` · ${filters.source}`}</p>}
       <dl className="grid gap-3 sm:grid-cols-3 sm:gap-5">
         {[['Total sesi', format.format(report.sessions), 'Sesi unik', 'border-brand-dark bg-brand-dark text-white'],
           ['Klik WA', format.format(report.clicks), 'Total klik', 'border-stone-200 bg-white'],
-          ['Rasio klik WA', report.sessions ? percent.format(report.clicks / report.sessions) : '—', 'Klik per sesi', 'border-stone-200 bg-white']].map(([name, value, caption, surface]) =>
+          ['Rasio klik WA', report.clickRate == null ? '—' : percent.format(report.clickRate), 'Klik per sesi', 'border-stone-200 bg-white']].map(([name, value, caption, surface]) =>
           <div className={`min-w-0 rounded-2xl border p-5 ${surface}`} key={name}>
             <dt className="text-sm font-semibold">{name}</dt>
             <dd className="mt-2 text-3xl font-black tracking-tight tabular-nums sm:text-4xl">{value}</dd>
             <dd className="mt-1 text-xs">{caption}</dd>
           </div>)}
       </dl>
-      {report.sessions > 0 ? <>
-        <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]"><Trend rows={report.trend} /><Channels data={report.channels} total={report.sessions} /></div>
-        <Favorites menus={report.menus} />
-        <section className={card}>
-          <h2 className="text-lg font-bold tracking-tight">Performa varian caption</h2>
-          {report.variants.some(row => row.sessions) ? <ul className="mt-3 grid gap-2 sm:grid-cols-3">
-            {report.variants.map(row => <li className="rounded-lg bg-slate-100 p-3 text-sm" key={row.name}><strong>Varian {row.name}</strong><p>{row.clicks} klik WA · {row.sessions} sesi</p><p>{row.sessions ? percent.format(row.clicks / row.sessions) : '—'}</p></li>)}
-          </ul> : <p className="mt-2 text-sm">Belum ada sesi yang terhubung dengan varian caption.</p>}
-        </section>
-      </> : <p className={card}>Belum ada data pada periode ini.</p>}
+      {report.sessions > 0
+        ? <div className="grid items-start gap-5 lg:grid-cols-[1.5fr_1fr]"><Trend rows={report.trend} /><Channels data={report.channels} total={report.sessions} /></div>
+        : <p className={card}>Belum ada kunjungan pada periode ini.</p>}
+      {report.sessions > 0 && report.menus.length > 0 && <Favorites menus={report.menus} />}
+      <CaptionGroups groups={report.captionGroups} />
     </>}
   </main>
 }

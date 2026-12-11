@@ -43,6 +43,8 @@ const VEGETABLE_TEXTURE_PATTERN =
 // "DJAJANnya" (with a suffix) is fine.
 const BRAND = 'DJAJAN';
 const BRAND_LIKE_PATTERN = /(?<![\p{L}\p{N}_])djaj\p{L}*/giu;
+// Issue #25: the admin's persona names leaked into captions. A caption speaks as DJAJAN, never as a person.
+const PERSONA_PATTERN = /(?<![\p{L}\p{N}_])(?:mijan|mijo|mimin)(?![\p{L}\p{N}_])/giu;
 const BRAND_OK_PATTERN = /^DJAJAN(?:nya|ku|mu)?$/u;
 
 // Suroboyoan words the models overuse. "santuy" is general Indonesian slang and is not counted. Brand phrases
@@ -218,6 +220,11 @@ export function checkCaptionText(text, context) {
     );
   }
 
+  const personas = text.match(PERSONA_PATTERN);
+  if (personas) {
+    errors.push(`jangan menyebut nama persona atau admin (${[...new Set(personas)].join(', ')}); tulis sebagai DJAJAN`);
+  }
+
   const invented = findInventedVariants(text, context);
   if (invented.length > 0) {
     errors.push(
@@ -283,14 +290,15 @@ function removeSentences(text, isBad) {
 
 /**
  * Deterministic repair after the retry also failed: fixes the brand spelling, removes links, phone numbers, and
- * sentences with a savings amount or an invented variant, swaps wrong amounts for the real price, and appends the
- * price when missing. It cannot fix a missing name (for example when that sentence was removed), an offer, or a text
+ * sentences with a savings amount, an invented variant, or a persona name, swaps wrong amounts for the real price,
+ * and appends the price when missing. It cannot fix a missing name (for example when that sentence was removed), an offer, or a text
  * that is too long; the caller checks again and uses a template when it still fails.
  */
 export function repairCaptionText(text, context) {
   let fixed = fixBrandSpelling(text);
   fixed = removeSentences(fixed, (sentence) => new RegExp(SAVINGS_PATTERN.source, 'iu').test(sentence));
   fixed = removeSentences(fixed, (sentence) => findInventedVariants(sentence, context).length > 0);
+  fixed = removeSentences(fixed, (sentence) => new RegExp(PERSONA_PATTERN.source, 'iu').test(sentence));
   fixed = fixed.replace(URL_PATTERN, '').replace(PHONE_PATTERN, '').replace(/[ \t]{2,}/g, ' ').trim();
 
   const invalid = findRupiahAmounts(fixed).filter(({ amount }) => !context.allowedAmounts.includes(amount));

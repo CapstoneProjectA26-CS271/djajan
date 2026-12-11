@@ -1,12 +1,19 @@
 // Usage: npm run seed:admin
+//        node --env-file=.env.prod scripts/seed-admin.js --production   (asks to type the project ref)
 // Creates one admin from ADMIN_EMAIL and ADMIN_PASSWORD. Idempotent: an existing email is left unchanged.
 import { pool } from '../src/db/pool.js';
+import { dbEnv } from '../src/config/dbEnv.js';
 import { checkNewPassword, hashPassword } from '../src/utils/password.js';
+import { confirmProduction } from './lib/confirmProduction.js';
 import { runCli } from './lib/runCli.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 await runCli(async () => {
+  if (dbEnv.NODE_ENV === 'production') {
+    await confirmProduction(dbEnv.DATABASE_URL);
+  }
+
   // CLI-only values, so they are read here instead of in src/config/loadEnv.js.
   const email = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD ?? '';

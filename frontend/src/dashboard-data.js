@@ -2,7 +2,44 @@ export const channels = [
   ['Instagram', '#2563eb'], ['Threads', '#b54708'], ['WhatsApp', '#7e22ce'],
   ['Facebook', '#4d7c0f'], ['Langsung', '#0e7490'],
 ]
+const channelNames = new Map(['instagram', 'threads', 'whatsapp', 'facebook', 'direct']
+  .map((source, index) => [source, channels[index]]))
+const otherColors = ['#475569', '#9f1239', '#4338ca', '#166534', '#713f12']
 const menuNames = ['Beranda / Umum', 'Classic Mac', 'Royale Mac', 'Signature Mac', 'Deluxe Mac']
+
+export function reportFromSummary(summary) {
+  const groups = new Map()
+  for (const row of summary.variants) {
+    let group = groups.get(row.group_id)
+    if (!group) {
+      group = {
+        id: row.group_id,
+        menuName: row.menu_name,
+        channel: channelNames.get(row.channel)?.[0] ?? row.channel,
+        createdAt: row.created_at,
+        variants: [],
+      }
+      groups.set(row.group_id, group)
+    }
+    group.variants.push({
+      name: row.variant.toUpperCase(), style: row.style, sessions: row.sessions, clicks: row.wa_clicks,
+    })
+  }
+
+  let otherIndex = 0
+  return {
+    sessions: summary.sessions,
+    clicks: summary.wa_clicks,
+    clickRate: summary.wa_click_rate,
+    trend: summary.trend,
+    channels: summary.channels.map(row => {
+      const [name, color] = channelNames.get(row.source) ?? [row.source, otherColors[otherIndex++ % otherColors.length]]
+      return { id: row.source, name, color, sessions: row.sessions }
+    }),
+    menus: summary.menus.map(row => ({ id: row.menu_id, name: row.name, views: row.views, clicks: row.wa_clicks })),
+    captionGroups: [...groups.values()],
+  }
+}
 
 function reportDay(date, channel) {
   const day = Number(date.slice(-2))
@@ -43,5 +80,9 @@ export function demoReport({ from, to, source }) {
     sessions += daily
     trend.push({ date, sessions: daily })
   }
-  return { sessions, clicks, channels: byChannel.filter(row => row.sessions), menus, variants, trend }
+  return {
+    sessions, clicks, clickRate: sessions ? clicks / sessions : null,
+    channels: byChannel.filter(row => row.sessions), menus, trend,
+    captionGroups: variants.some(row => row.sessions) ? [{ id: 'demo', variants }] : [],
+  }
 }

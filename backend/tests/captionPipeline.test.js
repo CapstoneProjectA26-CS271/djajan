@@ -108,6 +108,19 @@ describe('draftCaptions', () => {
     expect(c).toMatchObject({ provider: 'gemini', content: GOOD[2] });
   });
 
+  // Issue #25: the prompt forbids persona names, but a provider can still write one.
+  it('never returns a caption that names a persona, even when the retry still does', async () => {
+    const withPersona = `Halo, Mijan di sini! ${GOOD[1]}`;
+    vi.mocked(generateWithGemini).mockResolvedValue(llmAnswer([GOOD[0], withPersona, GOOD[2]]));
+
+    const result = await draft();
+
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(generateWithGemini).mock.calls[1][0].messages[2].text).toContain('nama persona');
+    expect(result.variants[1]).toMatchObject({ provider: 'gemini', content: GOOD[1] });
+    for (const variant of result.variants) expect(variant.content).not.toMatch(/mijan|mijo|mimin/i);
+  });
+
   it('retries a caption with too many Suroboyoan words and takes the toned-down one', async () => {
     const heavy = 'Lapo rek? Mangan Signature Mac sing uenak iki ae, cuma Rp25.000, koen mesti seneng!';
     vi.mocked(generateWithGemini)
@@ -180,7 +193,7 @@ describe('draftCaptions', () => {
     expect(vi.mocked(generateWithGemini).mock.calls[0][0].messages[0].text).toContain('Classic Mac cuma [harga]!');
   });
 
-  it('falls back to Groq with the same prompt when Gemini is down', async () => {
+  it('retries a quick 503 once, then falls back to Groq with the same prompt', async () => {
     vi.mocked(generateWithGemini).mockRejectedValue(new LlmError('Gemini menolak permintaan (HTTP 503)', { status: 503 }));
     vi.mocked(isGroqConfigured).mockReturnValue(true);
     vi.mocked(generateWithGroq).mockResolvedValue(llmAnswer(GOOD));
@@ -189,7 +202,110 @@ describe('draftCaptions', () => {
 
     expect(result.provider).toBe('groq');
     expect(result.variants.map((v) => v.provider)).toEqual(['groq', 'groq', 'groq']);
-    expect(vi.mocked(generateWithGroq).mock.calls[0][0]).toEqual(vi.mocked(generateWithGemini).mock.calls[0][0]);
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+    const { system, messages } = vi.mocked(generateWithGemini).mock.calls[0][0];
+    expect(vi.mocked(generateWithGroq).mock.calls[0][0]).toMatchObject({ system, messages });
+    expect(result.calls.map(({ provider, outcome }) => [provider, outcome])).toEqual([
+      ['gemini', 503],
+      ['gemini', 503],
+      ['groq', 'ok'],
+    ]);
+  });
+
+  it('recovers when a quick 429 is followed by a good answer', async () => {
+    vi.mocked(generateWithGemini)
+      .mockRejectedValueOnce(new LlmError('Gemini menolak permintaan (HTTP 429)', { status: 429 }))
+      .mockResolvedValueOnce(llmAnswer(GOOD));
+
+    const result = await draft();
+
+    expect(result.provider).toBe('gemini');
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a Groq 429 straight to the templates without a retry', async () => {
+    vi.mocked(isGeminiConfigured).mockReturnValue(false);
+    vi.mocked(isGroqConfigured).mockReturnValue(true);
+    vi.mocked(generateWithGroq).mockRejectedValue(new LlmError('Groq menolak permintaan (HTTP 429)', { status: 429 }));
+
+    const result = await draft();
+
+    expect(generateWithGroq).toHaveBeenCalledTimes(1);
+    expect(result.provider).toBe('template');
+  });
+
+  // Issue #25: with every provider down and one style, the three template variants were identical.
+  it('gives three different template captions for one style when no provider answers', async () => {
+    vi.mocked(isGeminiConfigured).mockReturnValue(false);
+    vi.mocked(isGroqConfigured).mockReturnValue(false);
+
+    const result = await draft({ style: 'promo' });
+
+    expect(result.variants.map((v) => v.provider)).toEqual(['template', 'template', 'template']);
+    expect(new Set(result.variants.map((v) => v.content)).size).toBe(3);
+  });
+
+  it('retries a quick Groq 5xx once', async () => {
+    vi.mocked(isGeminiConfigured).mockReturnValue(false);
+    vi.mocked(isGroqConfigured).mockReturnValue(true);
+    vi.mocked(generateWithGroq)
+      .mockRejectedValueOnce(new LlmError('Groq menolak permintaan (HTTP 502)', { status: 502 }))
+      .mockResolvedValueOnce(llmAnswer(GOOD));
+
+    const result = await draft();
+
+    expect(generateWithGroq).toHaveBeenCalledTimes(2);
+    expect(result.provider).toBe('groq');
+  });
+
+  it('does not retry a timeout or a 400 on the same provider', async () => {
+    vi.mocked(generateWithGemini)
+      .mockRejectedValueOnce(new LlmError('Gemini tidak menjawab dalam 15000 ms'))
+      .mockRejectedValueOnce(new LlmError('Gemini menolak permintaan (HTTP 400)', { status: 400 }));
+
+    await draft();
+    await draft();
+
+    expect(generateWithGemini).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives each provider its own abort signal', async () => {
+    vi.mocked(generateWithGemini).mockRejectedValue(new LlmError('Gemini tidak menjawab dalam 15000 ms'));
+    vi.mocked(isGroqConfigured).mockReturnValue(true);
+    vi.mocked(generateWithGroq).mockResolvedValue(llmAnswer(GOOD));
+
+    await draft();
+
+    const geminiSignal = vi.mocked(generateWithGemini).mock.calls[0][0].signal;
+    const groqSignal = vi.mocked(generateWithGroq).mock.calls[0][0].signal;
+    expect(geminiSignal).toBeInstanceOf(AbortSignal);
+    expect(groqSignal).toBeInstanceOf(AbortSignal);
+    expect(groqSignal).not.toBe(geminiSignal);
+    expect(groqSignal.aborted).toBe(false);
+  });
+
+  it('stops the provider when its budget runs out and moves on', async () => {
+    vi.useFakeTimers();
+    try {
+      // A Gemini call that only ends when its signal is aborted, like a request that hangs.
+      vi.mocked(generateWithGemini).mockImplementation(
+        ({ signal }) =>
+          new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new LlmError('Gemini tidak menjawab dalam 15000 ms')));
+          }),
+      );
+      vi.mocked(isGroqConfigured).mockReturnValue(true);
+      vi.mocked(generateWithGroq).mockResolvedValue(llmAnswer(GOOD));
+
+      const pending = draft();
+      await vi.advanceTimersByTimeAsync(15_000);
+      const result = await pending;
+
+      expect(result.provider).toBe('groq');
+      expect(generateWithGemini).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('retries on Groq itself when Groq gave the first answer', async () => {

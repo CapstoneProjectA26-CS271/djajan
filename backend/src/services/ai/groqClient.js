@@ -12,9 +12,10 @@ export function isGroqConfigured() {
 
 /**
  * Sends a conversation and returns the model's text (expected to be JSON).
- * @param {{ system: string, messages: { role: 'user'|'assistant', text: string }[] }} input
+ * @param {{ system: string, messages: { role: 'user'|'assistant', text: string }[], signal?: AbortSignal }} input
+ *   signal: the caller's time budget; without it the call gets GROQ_TIMEOUT_MS.
  */
-export async function generateWithGroq({ system, messages }) {
+export async function generateWithGroq({ system, messages, signal = AbortSignal.timeout(GROQ_TIMEOUT_MS) }) {
   const { groqApiKey, groqModel } = readAiConfig();
   if (!groqApiKey) {
     throw new LlmError('GROQ_API_KEY belum diisi');
@@ -43,7 +44,7 @@ export async function generateWithGroq({ system, messages }) {
         reasoning_effort: 'low',
         max_completion_tokens: 1500,
       }),
-      signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+      signal,
     });
   } catch (err) {
     throw networkError('Groq', err, GROQ_TIMEOUT_MS);
