@@ -94,6 +94,7 @@ def load_daily_from_cursor(cur, data_days: int, use_synthetic: bool) -> tuple[pd
         WHERE is_synthetic = %s
         AND event_type = 'menu_view'
         AND menu_id IS NOT NULL
+        AND created_at < (date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta')
         GROUP BY 1, 2
         ORDER BY 1, 2
         """,
@@ -233,12 +234,17 @@ def evaluate_and_forecast(daily: pd.DataFrame, menus: pd.DataFrame) -> dict:
     }
 
 
-def build_note(result: dict) -> str:
+def build_note(result: dict, use_synthetic: bool = False) -> str:
     pooled = result["pooled_wape_fraction"]
     pooled_text = f"{pooled:.4f}" if pooled is not None else "NULL"
+    data_label = (
+        f"data sintetis {result['data_days']} hari"
+        if use_synthetic
+        else f"data {result['data_days']} hari"
+    )
     return (
         f"Holdout {FORECAST_DAYS} hari, grain harian, event {TARGET_EVENT}, "
-        f"data sintetis {result['data_days']} hari (latih {result['data_days'] - FORECAST_DAYS} hari), "
+        f"{data_label} (latih {result['data_days'] - FORECAST_DAYS} hari), "
         f"WAPE gabungan {pooled_text}."
     )
 
@@ -328,7 +334,7 @@ def main() -> None:
     parser.add_argument(
         "--use-synthetic",
         action="store_true",
-        help="Sertakan event is_synthetic = true.",
+        help="Hanya data sintetis (is_synthetic = true).",
     )
     args = parser.parse_args()
 
@@ -352,7 +358,7 @@ def main() -> None:
         return
 
     result = evaluate_and_forecast(daily, menus)
-    note = build_note(result)
+    note = build_note(result, use_synthetic=args.use_synthetic)
 
     print(
         f"Event: {TARGET_EVENT}, tanggal WIB, data {result['data_days']} hari.",
