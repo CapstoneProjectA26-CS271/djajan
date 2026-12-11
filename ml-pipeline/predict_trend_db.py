@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Prediksi tren menu v1 (data sintetis) — baca dari database, tulis satu run.
-
-Jangan jalankan --write sebelum mode baca-saja (--dry-run) diverifikasi.
+"""Prediksi tren menu v1 — fungsi untuk dipanggil main.py dengan run_id yang sama.
 
 Aturan (docs/AI_SPEC.md, PR #16, sudah di-merge ke main):
-- Event: menu_view saja, tanggal WIB, hanya is_synthetic=true.
+
+- Event: menu_view saja, tanggal WIB. Bila USE_SYNTHETIC=1 hanya data sintetis, bila 0 hanya data asli.
+- Jendela data: data_days hari terakhir dari tanggal data terakhir yang ada, bukan dari hari ini.
 - Metode: Holt damped, holdout 7 hari terakhir, latih hari sebelumnya.
 - forecast_runs.wape: WAPE gabungan semua menu, pecahan (0.25 = 25%).
 - menu_forecast.wape: WAPE per menu, pecahan, NULL bila total klik holdout = 0.
@@ -18,25 +18,26 @@ Aturan (docs/AI_SPEC.md, PR #16, sudah di-merge ke main):
   (0 bila tidak ada data sama sekali). Aturan isi angka untuk menu baru ini
   hanya untuk v1 agar tidak crash; bila memicu, konfirmasi ke ketua.
 
-Penggunaan:
-    python predict_trend_db.py --dry-run   # hanya baca + cetak usulan, tanpa tulis
-    python predict_trend_db.py --write     # tulis SATU run ke database
+Fungsi ini TIDAK membuat forecast_runs sendiri. main.py yang membuat
+satu forecast_runs dan memanggil predict_menu_trend() dengan run_id
+yang sama; fungsi ini hanya menulis menu_forecast dan memperbarui
+kolom wape pada run tersebut.
+
+Penggunaan baca saja:
+    python predict_trend_db.py --dry-run --days 60 --use-synthetic
 """
+
 from __future__ import annotations
 
 import argparse
 import itertools
-import json
 import os
-import uuid
 import warnings
-from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import psycopg2
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
 from statsmodels.tsa.holtwinters import Holt
 
 TIMEZONE = "Asia/Jakarta"
@@ -49,44 +50,58 @@ BETAS = np.round(np.arange(0.05, 0.951, 0.05), 2)
 DAMPING_FACTORS = np.round(np.arange(0.80, 0.981, 0.02), 2)
 
 
-def load_daily_from_db(engine) -> tuple[pd.DataFrame, pd.DataFrame]:
-    with engine.connect() as conn:
-        menus = pd.read_sql(
-            text(
-                "SELECT id, slug, name FROM menus "
-                "WHERE deleted_at IS NULL AND is_available ORDER BY slug"
-            ),
-            conn,
-        )
-        events = pd.read_sql(
-            text(
-                "SELECT created_at, menu_id FROM events "
-                "WHERE event_type = :event AND is_synthetic = true AND menu_id IS NOT NULL"
-            ),
-            conn,
-            params={"event": TARGET_EVENT},
-        )
-    if menus.empty:
-        raise ValueError("Tidak ada menu aktif di tabel menus.")
-    if events.empty:
-        raise ValueError("Tidak ada event menu_view sintetis di tabel events.")
-
-    events["created_at"] = pd.to_datetime(events["created_at"], errors="coerce", utc=True)
-    events = events.dropna(subset=["created_at"]).copy()
-    events["date_wib"] = (
-        events["created_at"].dt.tz_convert(TIMEZONE).dt.normalize().dt.tz_localize(None)
-    )
-    calendar = pd.date_range(events["date_wib"].min(), events["date_wib"].max(), freq="D")
+def _build_daily(menus: pd.DataFrame, event_rows) -> pd.DataFrame:
+    """Bangun tabel harian dari baris (date_wib, menu_id, clicks). Tanpa database."""
     menu_ids = [str(x) for x in menus["id"]]
+    if not event_rows:
+        return pd.DataFrame(columns=menu_ids, dtype=float)
+    counts = pd.DataFrame(event_rows, columns=["date_wib", "menu_id", "clicks"])
+    counts["date_wib"] = pd.to_datetime(counts["date_wib"])
+    counts["menu_id"] = counts["menu_id"].astype(str)
     daily = (
-        events.assign(menu_id=events["menu_id"].astype(str))
-        .groupby(["date_wib", "menu_id"])
-        .size()
-        .unstack(fill_value=0)
-        .reindex(index=calendar, columns=menu_ids, fill_value=0)
+        counts.pivot_table(
+            index="date_wib", columns="menu_id", values="clicks", aggfunc="sum", fill_value=0
+        )
+        .reindex(
+            index=pd.date_range(
+                counts["date_wib"].min(), counts["date_wib"].max(), freq="D"
+            ),
+            columns=menu_ids,
+            fill_value=0,
+        )
         .astype(float)
     )
     daily.index.name = "date_wib"
+    return daily
+
+
+def load_daily_from_cursor(cur, data_days: int, use_synthetic: bool) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Baca menu aktif dan hitungan menu_view harian lewat cursor psycopg2 yang sama."""
+    if data_days <= 0:
+        raise ValueError("data_days harus lebih besar dari 0")
+    cur.execute(
+        "SELECT id, slug, name FROM menus "
+        "WHERE deleted_at IS NULL AND is_available ORDER BY slug"
+    )
+    menus = pd.DataFrame(cur.fetchall(), columns=["id", "slug", "name"])
+    if menus.empty:
+        raise ValueError("Tidak ada menu aktif di tabel menus.")
+    cur.execute(
+        """
+        SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS date_wib,
+            menu_id, COUNT(*)::int AS clicks
+        FROM events
+        WHERE is_synthetic = %s
+        AND event_type = 'menu_view'
+        AND menu_id IS NOT NULL
+        GROUP BY 1, 2
+        ORDER BY 1, 2
+        """,
+        (use_synthetic,),
+    )
+    daily, menus = _build_daily(menus, cur.fetchall()), menus
+    if len(daily) > data_days:
+        daily = daily.iloc[-data_days:]
     return daily, menus
 
 
@@ -227,29 +242,122 @@ def build_note(result: dict) -> str:
         f"WAPE gabungan {pooled_text}."
     )
 
+def _future_rows(run_id, result: dict) -> list[dict]:
+    """Susun baris menu_forecast dari hasil evaluate_and_forecast."""
+    rows = []
+    for date in result["future_predictions"].index:
+        for menu_id in result["future_predictions"].columns:
+            row = result["per_menu"][menu_id]
+            rows.append(
+                {
+                    "run_id": run_id,
+                    "menu_id": menu_id,
+                    "forecast_date": date.date(),
+                    "predicted_clicks": round(
+                        float(result["future_predictions"].loc[date, menu_id]), 2
+                    ),
+                    "trend_score": row["trend_score"],
+                    "wape": row["wape_fraction"],
+                    "display_mode": row["display_mode"],
+                }
+            )
+    return rows
+
+
+def predict_menu_trend(cur, run_id, data_days: int = 30, use_synthetic: bool = False) -> dict:
+    """Hitung prediksi tren menu dan tulis menu_forecast untuk run_id yang sama.
+
+    Tidak membuat forecast_runs sendiri. Hanya menulis baris menu_forecast
+    dan memperbarui kolom wape pada forecast_runs yang sudah dibuat main.py.
+    Mengembalikan jumlah baris yang ditulis, WAPE gabungan, jumlah hari
+    data, dan penanda data kurang.
+    """
+    daily, menus = load_daily_from_cursor(cur, data_days, use_synthetic)
+    if daily.empty:
+        return {
+            "rows": 0,
+            "pooled_wape_fraction": None,
+            "data_days": 0,
+            "insufficient_data": True,
+            "per_menu": {},
+        }
+    result = evaluate_and_forecast(daily, menus)
+    rows = _future_rows(run_id, result)
+    cur.executemany(
+        "INSERT INTO menu_forecast "
+        "(run_id, menu_id, forecast_date, predicted_clicks, trend_score, wape, display_mode) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        [
+            (
+                row["run_id"],
+                row["menu_id"],
+                row["forecast_date"],
+                row["predicted_clicks"],
+                row["trend_score"],
+                row["wape"],
+                row["display_mode"],
+            )
+            for row in rows
+        ],
+    )
+    cur.execute(
+        "UPDATE forecast_runs SET wape = %s WHERE run_id = %s",
+        (result["pooled_wape_fraction"], run_id),
+    )
+    return {
+        "rows": len(rows),
+        "pooled_wape_fraction": result["pooled_wape_fraction"],
+        "data_days": result["data_days"],
+        "insufficient_data": result["insufficient_data"],
+        "per_menu": result["per_menu"],
+    }
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prediksi tren menu v1 (data sintetis), baca dari database.")
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--dry-run", action="store_true", help="Hanya baca + cetak usulan, tanpa tulis.")
-    mode.add_argument("--write", action="store_true", help="Tulis SATU run ke database.")
+    parser = argparse.ArgumentParser(
+        description="Pratinjau baca saja prediksi tren menu (tanpa tulis)."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        required=True,
+        help="Hanya baca + cetak usulan, tanpa tulis.",
+    )
+    parser.add_argument(
+        "--days", type=int, default=30, help="Jendela hari terakhir yang dibaca."
+    )
+    parser.add_argument(
+        "--use-synthetic",
+        action="store_true",
+        help="Sertakan event is_synthetic = true.",
+    )
     args = parser.parse_args()
 
-    load_dotenv(Path(".env"))
-    database_url = os.environ.get("DATABASE_URL", "")
+    load_dotenv()
+    database_url = os.environ.get("FORECAST_DB_URL") or os.environ.get("DATABASE_URL")
     if not database_url:
-        raise SystemExit("BERHENTI: DATABASE_URL tidak ditemukan di .env.")
-    engine = create_engine(database_url)
+        raise SystemExit(
+            "BERHENTI: FORECAST_DB_URL maupun DATABASE_URL tidak ditemukan di .env."
+        )
 
-    started_at = datetime.now(timezone.utc)
-    daily, menus = load_daily_from_db(engine)
+    conn = psycopg2.connect(database_url)
+    try:
+        with conn.cursor() as cur:
+            daily, menus = load_daily_from_cursor(cur, args.days, args.use_synthetic)
+    finally:
+        conn.close()
+
+    if daily.empty:
+        print(f"Tidak ada event {TARGET_EVENT} dalam {args.days} hari terakhir.")
+        print("DRY-RUN: tidak ada yang ditulis ke database.", flush=True)
+        return
+
     result = evaluate_and_forecast(daily, menus)
-    finished_at = datetime.now(timezone.utc)
     note = build_note(result)
-    run_id = uuid.uuid4()
-    status = "insufficient_data" if result["insufficient_data"] else "success"
 
-    print(f"Event: {TARGET_EVENT}, tanggal WIB, data sintetis {result['data_days']} hari.", flush=True)
+    print(
+        f"Event: {TARGET_EVENT}, tanggal WIB, data {result['data_days']} hari.",
+        flush=True,
+    )
     print(f"Dataset: {result['dataset_start_wib']} s.d. {result['dataset_end_wib']}.", flush=True)
     print(f"Holdout: {result['holdout_start_wib']} s.d. {result['holdout_end_wib']}.", flush=True)
     print(f"Forecast: {result['future_start_wib']} s.d. {result['future_end_wib']}.", flush=True)
@@ -265,74 +373,7 @@ def main() -> None:
     print("", flush=True)
     print(f"WAPE gabungan: {result['pooled_wape_fraction']}, target < {WAPE_LIMIT}.", flush=True)
     print(f"Note: {note}", flush=True)
-    print(f"Run ID (usulan): {run_id}", flush=True)
-
-    out_dir = Path("outputs_db")
-    out_dir.mkdir(exist_ok=True)
-    future_rows = []
-    for date in result["future_predictions"].index:
-        for menu_id in result["future_predictions"].columns:
-            row = result["per_menu"][menu_id]
-            future_rows.append({
-                "run_id": str(run_id),
-                "menu_id": menu_id,
-                "menu_name": row["menu_name"],
-                "forecast_date": date.date().isoformat(),
-                "predicted_clicks": round(float(result["future_predictions"].loc[date, menu_id]), 2),
-                "trend_score": row["trend_score"],
-                "wape": row["wape_fraction"],
-                "display_mode": row["display_mode"],
-            })
-    pd.DataFrame(future_rows).to_csv(out_dir / "usulan_menu_forecast.csv", index=False)
-    summary = {
-        "run_id": str(run_id),
-        "status": status,
-        "data_days": result["data_days"],
-        "wape_fraction": result["pooled_wape_fraction"],
-        "used_synthetic": True,
-        "note": note,
-        "per_menu": list(result["per_menu"].values()),
-        "database_write_performed": False,
-    }
-    (out_dir / "usulan_forecast_runs.json").write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    print(f"Usulan tersimpan: {out_dir}/usulan_menu_forecast.csv dan {out_dir}/usulan_forecast_runs.json", flush=True)
-
-    if args.dry_run:
-        print("DRY-RUN: tidak ada yang ditulis ke database.", flush=True)
-        return
-
-    with engine.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO forecast_runs (run_id, started_at, finished_at, status, data_days, wape, used_synthetic, note) "
-                "VALUES (:run_id, :started_at, :finished_at, :status, :data_days, :wape, :used_synthetic, :note)"
-            ),
-            {
-                "run_id": run_id,
-                "started_at": started_at,
-                "finished_at": finished_at,
-                "status": status,
-                "data_days": result["data_days"],
-                "wape": result["pooled_wape_fraction"],
-                "used_synthetic": True,
-                "note": note,
-            },
-        )
-        conn.execute(
-            text(
-                "INSERT INTO menu_forecast (run_id, menu_id, forecast_date, predicted_clicks, trend_score, wape, display_mode) "
-                "VALUES (:run_id, :menu_id, :forecast_date, :predicted_clicks, :trend_score, :wape, :display_mode)"
-            ),
-            future_rows,
-        )
-    summary["database_write_performed"] = True
-    (out_dir / "usulan_forecast_runs.json").write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-    print(f"TERTULIS: 1 forecast_runs + {len(future_rows)} menu_forecast, run_id {run_id}.", flush=True)
-
+    print("DRY-RUN: tidak ada yang ditulis ke database.", flush=True)
 
 if __name__ == "__main__":
     main()
