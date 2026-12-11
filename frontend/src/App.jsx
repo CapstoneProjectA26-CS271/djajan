@@ -18,7 +18,6 @@ const whatsappNumber = import.meta.env.VITE_WA_NUMBER?.trim()
 const hasWhatsappNumber = /^62\d{7,13}$/.test(whatsappNumber ?? '')
 const INSTAGRAM_URL = 'https://www.instagram.com/djajan.idn/'
 const THREADS_URL = 'https://www.threads.com/@djajan.idn'
-const BUSINESS_WHATSAPP_URL = 'https://wa.me/62895347347581'
 
 const RIBBON_ITEMS = ['DJAJAN.', 'MAC & CHEESE', 'SURABAYA', 'SEJAK 2020', 'CREAMY & CHEESY']
 
@@ -48,32 +47,51 @@ function OrderLink({ menu, compact = false, className = '' }) {
   const baseClass = className || (compact ? 'menu-order' : 'action gap-2 justify-center')
   return (
     <a className={baseClass} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`} onClick={() => track('wa_click', menu?.id)}>
-      <BrandIcon name="whatsapp" size={18} /> Pesan via WhatsApp
+      <BrandIcon name="whatsapp" size={18} />
+      {compact ? <>Pesan<span className="sr-only"> {menu?.name} via WhatsApp</span></> : 'Pesan via WhatsApp'}
     </a>
   )
 }
 
+// Without photos every menu looked the same, so each gets one of four brand colour pairs by its place in the
+// catalog list. The detail page loads the same list, so a menu keeps its colour there.
+const MENU_TONES = 4
+function menuTone(menu, menus) {
+  const index = menus.findIndex(item => item.slug === menu.slug)
+  return Math.max(index, 0) % MENU_TONES
+}
+
 // TODO(FS-2): logo dan foto menu belum diizinkan owner untuk dipublikasikan. Selama itu, tampilkan kotak warna
 // brand berisi nama menu. Setelah izin ada, foto diunggah lewat panel admin dan tampil dari image_url.
-function MenuPhoto({ menu, large = false }) {
+function MenuPhoto({ menu, tone }) {
   if (menu.image_url) {
     return <img className="menu-photo" src={menu.image_url} alt={menu.name} loading="lazy" width="800" height="600" />
   }
   return (
-    <div className={`menu-photo photo-placeholder ${large ? 'text-4xl' : 'text-2xl'}`} role="img" aria-label={`Foto ${menu.name} menyusul`}>
-      <span aria-hidden="true">{menu.name}</span>
+    <div className="menu-photo menu-mono menu-mono-lg" data-tone={tone} role="img" aria-label={`Foto ${menu.name} menyusul`}>
+      <span className="menu-mono-letter" aria-hidden="true">{menu.name.charAt(0)}</span>
+      <span className="menu-mono-word" aria-hidden="true">{menu.name}</span>
     </div>
   )
 }
 
-// Square thumbnail for lists; without a photo it shows a macaroni from the ingredient sprite, not the menu name,
-// because the name already sits next to it.
-function MenuThumb({ menu }) {
+// Square thumbnail for lists; without a photo it shows the menu's initial on its own colour.
+function MenuThumb({ menu, tone }) {
   if (menu.image_url) {
     return <img className="menu-thumb" src={menu.image_url} alt="" loading="lazy" width="192" height="192" />
   }
-  return <span className="menu-thumb menu-thumb-placeholder" />
+  return (
+    <span className="menu-thumb menu-mono" data-tone={tone}>
+      <span className="menu-mono-letter">{menu.name.charAt(0)}</span>
+    </span>
+  )
 }
+
+const HOW_TO_ORDER = [
+  ['Pilih Mac-mu', 'Lihat harga dan isi tiap menu di atas.'],
+  ['Tekan Pesan', 'WhatsApp terbuka, pesannya sudah terisi otomatis.'],
+  ['Kirim & tunggu', 'DJAJAN membalas untuk konfirmasi pesananmu.'],
+]
 
 function BrandRibbon() {
   const items = [...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS, ...RIBBON_ITEMS]
@@ -91,23 +109,24 @@ function BrandRibbon() {
   )
 }
 
-function MenuCard({ menu }) {
+function MenuCard({ menu, tone }) {
   const detailPath = `/menu/${menu.slug}`
   return (
     <li className="min-w-0">
       <article className="menu-card">
-        {/* The title link is the accessible way in; the thumbnail is a mouse/touch shortcut only. */}
-        <Link className="menu-card-thumb" to={detailPath} tabIndex={-1} aria-hidden="true">
-          <MenuThumb menu={menu} />
-        </Link>
+        <span className="menu-card-thumb" aria-hidden="true">
+          <MenuThumb menu={menu} tone={tone} />
+        </span>
         <div className="menu-card-info">
           <h3 className="menu-card-title">
+            {/* Stretched over the whole card (::after), so a tap anywhere opens the detail page. */}
             <Link className="menu-card-link" to={detailPath}>{menu.name}</Link>
           </h3>
-          <p className="price menu-card-price">{rupiah.format(menu.price)}</p>
           <p className="menu-card-desc">{menu.description}</p>
         </div>
-        <div className="menu-card-actions">
+        <ArrowUpRight className="menu-card-go" size={20} strokeWidth={2.5} aria-hidden="true" />
+        <div className="menu-card-foot">
+          <p className="price menu-card-price">{rupiah.format(menu.price)}</p>
           <OrderLink menu={menu} compact />
         </div>
       </article>
@@ -127,14 +146,23 @@ function Home() {
 
   useGSAP(() => {
     gsap.matchMedia().add(MOTION_OK, () => {
-      gsap.timeline({ defaults: { ease: 'power3.out' } })
-        .from('.hero-copy > *', { y: 24, autoAlpha: 0, duration: 0.6, stagger: 0.08 })
-        .from('.hero-art', { scale: 0.92, autoAlpha: 0, duration: 0.7 }, '<0.1')
-        .from('.hero-cta', { y: 16, autoAlpha: 0, duration: 0.5 }, '<0.2')
-      gsap.to('.hero-food', {
-        yPercent: -8,
+      // Headline lines rise out of their own clipped row; the food lands a beat later and then keeps floating.
+      gsap.timeline()
+        .from('.hero-line > span', { yPercent: 110, duration: 1, stagger: 0.1 })
+        .from('.hero-sub', { y: 18, autoAlpha: 0 }, '<0.3')
+        .from('.hero-art', { y: 48, rotation: -5, scale: 0.88, autoAlpha: 0, duration: 1.2 }, 0.1)
+        .from('.hero-cta', { y: 18, autoAlpha: 0 }, '<0.35')
+      gsap.to('.hero-food', { y: -10, duration: 2.8, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 1.3 })
+      gsap.to('.hero-art', {
+        yPercent: -10,
         ease: 'none',
         scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+      })
+      gsap.from('.howto-step', {
+        y: 28,
+        autoAlpha: 0,
+        stagger: 0.12,
+        scrollTrigger: { trigger: '.howto-steps', start: 'top 85%', once: true },
       })
     })
   }, { scope: homeRef })
@@ -142,11 +170,12 @@ function Home() {
   useGSAP(() => {
     if (!menuKey) return
     gsap.matchMedia().add(MOTION_OK, () => {
-      gsap.set('.menu-card', { autoAlpha: 0, y: 28 })
+      gsap.from('.menu-count-pill', { scale: 0.4, autoAlpha: 0, ease: 'back.out(2.2)', duration: 0.6 })
+      gsap.set('.menu-card', { autoAlpha: 0, y: 36, scale: 0.97 })
       ScrollTrigger.batch('.menu-card', {
         start: 'top 92%',
         once: true,
-        onEnter: cards => gsap.to(cards, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.08, ease: 'power3.out', clearProps: 'transform' }),
+        onEnter: cards => gsap.to(cards, { autoAlpha: 1, y: 0, scale: 1, stagger: 0.09, clearProps: 'transform' }),
       })
     })
   }, { scope: homeRef, dependencies: [menuKey], revertOnUpdate: true })
@@ -158,8 +187,11 @@ function Home() {
         <span className="catalog-ingredient hero-ingredient-cheddar" aria-hidden="true" />
         <div className="frame hero-layout">
           <div className="hero-copy">
-            <h1 id="catalog-title">Mac &amp;<br />Cheese.</h1>
-            <p className="mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">
+            <h1 id="catalog-title" aria-label="Mac & Cheese.">
+              <span className="hero-line" aria-hidden="true"><span>Mac &amp;</span></span>
+              <span className="hero-line" aria-hidden="true"><span>Cheese.</span></span>
+            </h1>
+            <p className="hero-sub mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">
               Creamy, cheesy, bikin happy.{allMenus.length > 0 && ` Mulai ${rupiah.format(Math.min(...allMenus.map(menu => menu.price)))}.`}
             </p>
           </div>
@@ -188,13 +220,15 @@ function Home() {
             <ul className="menu-grid mt-7" aria-busy="true" aria-label="Memuat menu">
               {[0, 1, 2, 3].map(index => (
                 <li key={index} className="menu-card border-ink/20 shadow-none animate-pulse motion-reduce:animate-none">
-                  <span className="menu-card-thumb bg-accent/55" />
+                  <span className="menu-card-thumb border-0 bg-accent/55" />
                   <div className="menu-card-info">
                     <div className="h-5 w-2/3 rounded bg-accent/60" />
-                    <div className="mt-2 h-5 w-1/3 rounded bg-accent/60" />
                     <div className="mt-2 h-8 w-full rounded bg-brand-soft" />
                   </div>
-                  <div className="menu-card-actions"><div className="h-11 w-full rounded-(--radius-control) bg-accent/55" /></div>
+                  <div className="menu-card-foot">
+                    <div className="h-6 w-20 rounded bg-accent/60" />
+                    <div className="h-10 w-24 rounded-(--radius-pill) bg-accent/55" />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -218,9 +252,23 @@ function Home() {
           )}
           {menus.length > 0 && (
             <ul id="catalog-menu-grid" className="menu-grid mt-7" aria-label="Daftar menu">
-              {menus.map(menu => <MenuCard key={menu.slug} menu={menu} />)}
+              {menus.map(menu => <MenuCard key={menu.slug} menu={menu} tone={menuTone(menu, allMenus)} />)}
             </ul>
           )}
+        </div>
+      </section>
+      <section className="howto" aria-labelledby="howto-title">
+        <div className="frame">
+          <h2 id="howto-title" className="howto-title">Cara pesan</h2>
+          <ol className="howto-steps">
+            {HOW_TO_ORDER.map(([title, text], index) => (
+              <li key={title} className="howto-step">
+                <span className="howto-num" aria-hidden="true">{index + 1}</span>
+                <p className="howto-step-title">{title}</p>
+                <p className="howto-step-text">{text}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     </main>
@@ -233,7 +281,8 @@ function MenuDetail() {
   const { data: listData } = useLoad('/menus')
   const menu = data?.menu
   const menuId = menu?.id
-  const otherMenus = (listData?.menus ?? []).filter(item => item.slug !== slug).slice(0, 3)
+  const allMenus = listData?.menus ?? []
+  const otherMenus = allMenus.filter(item => item.slug !== slug).slice(0, 3)
 
   const detailRef = useRef(null)
 
@@ -284,7 +333,7 @@ function MenuDetail() {
         Kembali ke katalog
       </Link>
       <article className="menu-detail menu-detail-card">
-        <MenuPhoto menu={menu} large />
+        <MenuPhoto menu={menu} tone={menuTone(menu, allMenus)} />
         <div>
           <span className="menu-category-badge">{formatCategory(menu.category)}</span>
           <h1 className="mt-3 text-3xl leading-tight font-extrabold tracking-tight sm:text-5xl">{menu.name}</h1>
@@ -304,7 +353,7 @@ function MenuDetail() {
               <li key={item.slug}>
                 <Link className="other-menu-card" to={`/menu/${item.slug}`}>
                   <span className="other-menu-thumb" aria-hidden="true">
-                    <MenuThumb menu={item} />
+                    <MenuThumb menu={item} tone={menuTone(item, allMenus)} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-base font-extrabold text-ink">{item.name}</p>
@@ -341,6 +390,18 @@ function NotFound() {
 }
 
 function PublicLayout() {
+  const footerRef = useRef(null)
+  useGSAP(() => {
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.from('.footer-letter', {
+        yPercent: 100,
+        stagger: 0.05,
+        duration: 0.9,
+        scrollTrigger: { trigger: footerRef.current, start: 'top 90%', once: true },
+      })
+    })
+  }, { scope: footerRef })
+
   return (
     <SmoothScroll>
       <div className="catalog-layout" id="top">
@@ -356,47 +417,39 @@ function PublicLayout() {
           </div>
         </header>
         <Outlet />
-        <footer className="catalog-footer">
-          <div className="frame">
-            <div className="footer-top-grid">
-              <div>
-                <h2 className="footer-cta-title">
-                  Menu lainnya sedang disiapkan. Pantau terus, ya!
-                </h2>
-                <OrderLink className="footer-cta-btn" />
-              </div>
-              <nav className="footer-social-list" aria-label="Media sosial DJAJAN">
+        <footer className="catalog-footer" ref={footerRef}>
+          <div className="frame footer-main">
+            <div>
+              <p className="footer-wordmark" aria-label="DJAJAN.">
+                {'DJAJAN.'.split('').map((letter, index) => (
+                  <span key={index} className="footer-letter" aria-hidden="true">{letter}</span>
+                ))}
+              </p>
+              <p className="footer-tagline">Njajanlah sebelum njajan itu dilarang.</p>
+            </div>
+            <div className="footer-actions">
+              <OrderLink className="footer-cta-btn" />
+              <nav className="footer-social" aria-label="Media sosial DJAJAN">
                 {[
-                  ['instagram', 'Instagram', '@djajan.idn', INSTAGRAM_URL],
-                  ['threads', 'Threads', '@djajan.idn', THREADS_URL],
-                  ['whatsapp', 'WhatsApp', 'Chat langsung', BUSINESS_WHATSAPP_URL],
-                ].map(([icon, label, handle, href]) => (
-                  <a key={icon} className="footer-social-row" href={href} target="_blank" rel="noopener noreferrer">
-                    <span className="inline-flex items-center gap-3">
-                      <BrandIcon name={icon} size={18} />
-                      <span>{label}</span>
-                      <span className="font-normal opacity-75">{handle}</span>
-                    </span>
-                    <ArrowUpRight size={18} strokeWidth={2.25} aria-hidden="true" />
+                  ['instagram', 'Instagram', INSTAGRAM_URL],
+                  ['threads', 'Threads', THREADS_URL],
+                ].map(([icon, label, href]) => (
+                  <a key={icon} className="footer-social-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${label} @djajan.idn`}>
+                    <BrandIcon name={icon} size={18} />
+                    <span>@djajan.idn</span>
                   </a>
                 ))}
               </nav>
             </div>
-            <div className="footer-wordmark-wrap">
-              <span className="footer-wordmark-giant" aria-hidden="true">
-                DJAJAN<span>.</span>
-              </span>
-            </div>
-            <div className="footer-bottom-bar">
-              <p className="inline-flex items-center gap-1.5 font-semibold">
-                <MapPin size={15} strokeWidth={2.5} className="text-accent" aria-hidden="true" />
-                Surabaya · Sejak 2020
-              </p>
-              <p>Njajanlah sebelum njajan itu dilarang.</p>
-              <a href="#top" className="inline-flex items-center gap-1 font-bold text-accent hover:underline underline-offset-4">
-                Ke atas <ArrowUp size={15} strokeWidth={2.5} aria-hidden="true" />
-              </a>
-            </div>
+          </div>
+          <div className="frame footer-bottom-bar">
+            <p className="inline-flex items-center gap-1.5 font-semibold">
+              <MapPin size={15} strokeWidth={2.5} className="text-accent" aria-hidden="true" />
+              Surabaya · Sejak 2020
+            </p>
+            <a href="#top" className="inline-flex items-center gap-1 font-bold text-accent hover:underline underline-offset-4">
+              Ke atas <ArrowUp size={15} strokeWidth={2.5} aria-hidden="true" />
+            </a>
           </div>
         </footer>
       </div>

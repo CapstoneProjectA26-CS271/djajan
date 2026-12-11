@@ -7,6 +7,8 @@ import { ReactLenis, useLenis } from 'lenis/react'
 import 'lenis/dist/lenis.css'
 
 gsap.registerPlugin(ScrollTrigger, useGSAP)
+// One motion language for every tween: fast start, long soft landing. Matches --ease-out in index.css.
+gsap.defaults({ ease: 'expo.out', duration: 0.8 })
 
 export const MOTION_OK = '(prefers-reduced-motion: no-preference)'
 
