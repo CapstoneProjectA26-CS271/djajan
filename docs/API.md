@@ -154,13 +154,14 @@ Hasil **tidak** disimpan otomatis.
 
 ## Admin – Analytics & Rekomendasi
 
-Semua menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (tanggal Asia/Jakarta).
+`summary` menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (tanggal Asia/Jakarta). `forecast` dan
+`posting-time` membaca hasil run prediksi terakhir yang sukses, tanpa rentang tanggal.
 
 | Method | Path | Data |
 |---|---|---|
 | GET | `/api/admin/analytics/summary` | sesi, klik WA, rasio, tren harian, kanal, menu, varian caption (satu request untuk Dashboard) |
-| GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu terurut (naik daun) + `wape` run, `updated_at`. Per menu `display_mode`: `'number'` → perkiraan 7 hari + WAPE menu; `'rank'` → hanya urutan, **tanpa** `predicted_clicks`. Bila `wape` run > 0.25 atau `null`, semua menu `'rank'` (lihat `docs/AI_SPEC.md`, "Prediksi") |
-| GET | `/api/admin/analytics/posting-time` | jam tersibuk & rekomendasi per kanal |
+| GET | `/api/admin/analytics/forecast` | menu terurut naik daun dari run prediksi terakhir; angka hanya bila cukup akurat (detail di bawah) |
+| GET | `/api/admin/analytics/posting-time` | klik WA per jam & jam rekomendasi per kanal (`?channel=` opsional) |
 | GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
 | GET | `/api/admin/forecast/runs?limit=5` | status run terakhir |
@@ -205,3 +206,55 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
 - Semua angka dalam satu respons dihitung dari satu snapshot database (transaksi `REPEATABLE READ`), jadi event yang
   masuk saat laporan dihitung ikut di semua angka atau tidak sama sekali.
 - 400: tanggal tidak valid atau sebelum 2000-01-01, `from` setelah `to`, atau rentang > 366 hari.
+
+`GET /api/admin/analytics/posting-time?channel=instagram` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "run": { "finished_at": "2026-12-11T09:00:00.000Z", "data_days": 30, "used_synthetic": true },
+    "timezone": "Asia/Jakarta",
+    "channels": [
+      {
+        "channel": "instagram",
+        "recommended_hours": [19, 20, 21],
+        "hours": [ { "hour": 0, "clicks": 0 }, { "hour": 1, "clicks": 0 } ]
+      }
+    ]
+  }
+}
+```
+- Sumber: `posting_time_stats` dari run terbaru berstatus `success` yang punya baris di tabel itu.
+- `channel` opsional: `utm_source` huruf kecil (`a-z`, `0-9`, `-`, `_`, maksimal 50 karakter). Tanpa `channel` semua kanal
+  dikirim. Kanal tanpa data → `channels: []`.
+- `hours` selalu 24 baris (jam Asia/Jakarta 0–23), jam tanpa klik bernilai 0. `recommended_hours` = jam dengan
+  `is_recommended` (maks. 3 jam teratas, urut jam). Kanal urut total klik terbanyak.
+- Belum ada run → `run: null`, `channels: []` (200, bukan error). `run.used_synthetic = true` wajib diberi label.
+- 400: `channel` tidak valid atau dikirim lebih dari sekali.
+
+`GET /api/admin/analytics/forecast` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "run": { "finished_at": "2026-12-11T09:00:00.000Z", "data_days": 60, "wape": 0.21, "used_synthetic": true },
+    "show_numbers": true,
+    "horizon_days": 7,
+    "menus": [
+      {
+        "rank": 1, "menu_id": "uuid", "name": "Signature Mac", "slug": "signature-mac", "trend_score": 0.42,
+        "display_mode": "number", "predicted_clicks_7d": 18.5, "wape": 0.18
+      },
+      { "rank": 2, "menu_id": "uuid", "name": "Deluxe Mac", "slug": "deluxe-mac", "trend_score": 0.1, "display_mode": "rank" }
+    ]
+  }
+}
+```
+- Sumber: `menu_forecast` dari run terbaru berstatus `success` yang punya baris di tabel itu. Menu yang sudah dihapus
+  tidak ikut.
+- `predicted_clicks_7d` = jumlah `predicted_clicks` pada 7 tanggal prediksi pertama run itu.
+- Urut `trend_score` tertinggi (`null` di akhir), lalu `predicted_clicks_7d`, lalu nama. `rank` mulai dari 1.
+- `show_numbers` = `run.wape` ≤ 0.25. Bila `false` (WAPE > 0.25 atau `null`) semua menu `display_mode: "rank"`.
+  Selain itu `display_mode` mengikuti `menu_forecast.display_mode` (lihat `docs/AI_SPEC.md`, "Prediksi").
+- `predicted_clicks_7d` dan `wape` menu **hanya** ada bila `display_mode` = `"number"`.
+- Belum ada run → `run: null`, `show_numbers: false`, `menus: []` (200, bukan error).
