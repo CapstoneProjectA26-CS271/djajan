@@ -98,3 +98,52 @@ def test_predict_menu_trend_no_data_returns_zero_rows(monkeypatch):
         "per_menu": {},
     }
     assert cur.executemany_calls == []
+def test_evaluate_and_forecast_constant_and_empty_menu():
+    idx = pd.date_range("2026-11-15", periods=14, freq="D")
+    daily = pd.DataFrame(
+        {
+            "11111111-1111-1111-1111-111111111111": [10.0] * 14,
+            "22222222-2222-2222-2222-222222222222": [0.0] * 14,
+        },
+        index=idx,
+    )
+    daily.index.name = "date_wib"
+    menus = pd.DataFrame(
+        [
+            {"id": "11111111-1111-1111-1111-111111111111", "slug": "a", "name": "A"},
+            {"id": "22222222-2222-2222-2222-222222222222", "slug": "b", "name": "B"},
+        ]
+    )
+    result = predict_trend_db.evaluate_and_forecast(daily, menus)
+    assert result["data_days"] == 14
+    assert result["insufficient_data"] is False
+    constant = result["per_menu"]["11111111-1111-1111-1111-111111111111"]
+    assert constant["actual_total_holdout"] == 70
+    assert constant["display_mode"] == "number"
+    assert constant["wape_fraction"] is not None
+    assert constant["wape_fraction"] < 0.25
+    assert 60 <= constant["future_total"] <= 80
+    empty = result["per_menu"]["22222222-2222-2222-2222-222222222222"]
+    assert empty["wape_fraction"] is None
+    assert empty["display_mode"] == "rank"
+    assert empty["trend_score"] is None
+    assert empty["future_total"] == 0.0
+    assert result["pooled_wape_fraction"] == constant["wape_fraction"]
+
+
+def test_evaluate_and_forecast_short_data_does_not_crash():
+    idx = pd.date_range("2026-11-22", periods=7, freq="D")
+    daily = pd.DataFrame(
+        {"11111111-1111-1111-1111-111111111111": [5.0] * 7}, index=idx
+    )
+    daily.index.name = "date_wib"
+    menus = pd.DataFrame(
+        [{"id": "11111111-1111-1111-1111-111111111111", "slug": "a", "name": "A"}]
+    )
+    result = predict_trend_db.evaluate_and_forecast(daily, menus)
+    assert result["insufficient_data"] is True
+    assert result["pooled_wape_fraction"] is None
+    row = result["per_menu"]["11111111-1111-1111-1111-111111111111"]
+    assert row["insufficient_data"] is True
+    assert row["display_mode"] == "rank"
+    assert row["future_total"] == 35.0

@@ -46,6 +46,8 @@ ml-pipeline/data/raw/
 ml-pipeline/data/output/
 ml-pipeline/events.csv
 ml-pipeline/menus_resolved.json
+ml-pipeline/outputs/
+ml-pipeline/outputs_db/
 *.dump
 *.sql.gz
 backups/
