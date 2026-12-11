@@ -252,7 +252,8 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
 ```
 - Sumber: `menu_forecast` dari run terbaru berstatus `success` yang punya baris di tabel itu. Menu yang sudah dihapus
   tidak ikut.
-- `predicted_clicks_7d` = jumlah `predicted_clicks` pada 7 tanggal prediksi pertama run itu.
+- `predicted_clicks_7d` = jumlah `predicted_clicks` pada 7 tanggal prediksi pertama run itu. Model v1 memprediksi
+  event `menu_view`, jadi tampilkan sebagai **"perkiraan dilihat"**, bukan klik WhatsApp (lihat `docs/AI_SPEC.md`).
 - Urut `trend_score` tertinggi (`null` di akhir), lalu `predicted_clicks_7d`, lalu nama. `rank` mulai dari 1.
 - `show_numbers` = `run.wape` ≤ 0.25. Bila `false` (WAPE > 0.25 atau `null`) semua menu `display_mode: "rank"`.
   Selain itu `display_mode` mengikuti `menu_forecast.display_mode` (lihat `docs/AI_SPEC.md`, "Prediksi").
