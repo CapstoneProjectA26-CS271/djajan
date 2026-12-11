@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
@@ -36,6 +36,35 @@ function formatCategory(category) {
   return category.replace(/(^|\s)\S/g, letter => letter.toUpperCase())
 }
 
+// WhatsApp can take a second or two to open on some phones; the toast tells the visitor the tap worked.
+const WA_OPENING_EVENT = 'djajan:wa-opening'
+
+function WhatsappToast() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    let timer
+    function show() {
+      setVisible(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => setVisible(false), 2600)
+    }
+    // Coming back from WhatsApp restores the page from the back/forward cache with the toast still up.
+    function hide() { setVisible(false) }
+    window.addEventListener(WA_OPENING_EVENT, show)
+    window.addEventListener('pageshow', hide)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener(WA_OPENING_EVENT, show)
+      window.removeEventListener('pageshow', hide)
+    }
+  }, [])
+  return (
+    <div className="wa-toast" data-visible={visible} role="status" aria-live="polite">
+      {visible && <><BrandIcon name="whatsapp" size={18} /> Membuka WhatsApp…</>}
+    </div>
+  )
+}
+
 function OrderLink({ menu, compact = false, className = '' }) {
   const message = menu
     ? `Halo DJAJAN! Aku mau pesan ${menu.name} (${rupiah.format(menu.price)}). Masih ada?`
@@ -46,7 +75,14 @@ function OrderLink({ menu, compact = false, className = '' }) {
 
   const baseClass = className || (compact ? 'menu-order' : 'action gap-2 justify-center')
   return (
-    <a className={baseClass} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`} onClick={() => track('wa_click', menu?.id)}>
+    <a
+      className={baseClass}
+      href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`}
+      onClick={() => {
+        track('wa_click', menu?.id)
+        window.dispatchEvent(new Event(WA_OPENING_EVENT))
+      }}
+    >
       <BrandIcon name="whatsapp" size={18} />
       {compact ? <>Pesan<span className="sr-only"> {menu?.name} via WhatsApp</span></> : 'Pesan via WhatsApp'}
     </a>
@@ -142,6 +178,7 @@ function Home() {
   const categories = [...new Set(allMenus.map(menu => menu.category))]
   const menus = allMenus.filter(menu => !category || menu.category === category)
   const menuKey = menus.map(menu => menu.slug).join()
+  const minPrice = allMenus.length ? Math.min(...allMenus.map(menu => menu.price)) : null
   useEffect(() => { track('page_view') }, [])
 
   useGSAP(() => {
@@ -171,6 +208,7 @@ function Home() {
     if (!menuKey) return
     gsap.matchMedia().add(MOTION_OK, () => {
       gsap.from('.menu-count-pill', { scale: 0.4, autoAlpha: 0, ease: 'back.out(2.2)', duration: 0.6 })
+      gsap.from('.hero-sticker', { scale: 0, rotation: -60, ease: 'back.out(1.8)', duration: 0.9, delay: 0.7 })
       gsap.set('.menu-card', { autoAlpha: 0, y: 36, scale: 0.97 })
       ScrollTrigger.batch('.menu-card', {
         start: 'top 92%',
@@ -192,12 +230,16 @@ function Home() {
               <span className="hero-line" aria-hidden="true"><span>Cheese.</span></span>
             </h1>
             <p className="hero-sub mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">
-              Creamy, cheesy, bikin happy.{allMenus.length > 0 && ` Mulai ${rupiah.format(Math.min(...allMenus.map(menu => menu.price)))}.`}
+              Creamy, cheesy, bikin happy.
+              {minPrice !== null && <span className="sr-only"> Mulai {rupiah.format(minPrice)}.</span>}
             </p>
           </div>
           <div className="hero-art" aria-hidden="true">
             <img className="hero-splash" src={cheeseSplash} alt="" width="2172" height="724" />
             <img className="hero-food" src={heroMacCheese} alt="" width="1448" height="1086" fetchPriority="high" />
+            {minPrice !== null && (
+              <span className="hero-sticker"><span>Mulai</span><strong>{rupiah.format(minPrice)}</strong></span>
+            )}
           </div>
           <a className="hero-cta action w-full justify-center gap-2 sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start" href="#menu">
             Lihat menu
@@ -282,7 +324,7 @@ function MenuDetail() {
   const menu = data?.menu
   const menuId = menu?.id
   const allMenus = listData?.menus ?? []
-  const otherMenus = allMenus.filter(item => item.slug !== slug).slice(0, 3)
+  const otherMenus = allMenus.filter(item => item.slug !== slug).slice(0, 6)
 
   const detailRef = useRef(null)
 
@@ -291,22 +333,35 @@ function MenuDetail() {
   useGSAP(() => {
     if (!menuId) return
     gsap.matchMedia().add(MOTION_OK, () => {
-      gsap.from('.menu-detail-card', { y: 24, autoAlpha: 0, duration: 0.55, ease: 'power3.out' })
+      gsap.timeline()
+        .from('.detail-media', { scale: 0.94, autoAlpha: 0, duration: 0.9 })
+        .from('.detail-info > *', { y: 24, autoAlpha: 0, stagger: 0.07 }, '<0.15')
+        .from('.detail-sticky-bar', { yPercent: 110, ease: 'back.out(1.4)', duration: 0.7 }, '<0.2')
     })
   }, { scope: detailRef, dependencies: [menuId], revertOnUpdate: true })
 
+  useGSAP(() => {
+    if (!otherMenus.length) return
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.from('.others-card', {
+        x: 40,
+        autoAlpha: 0,
+        stagger: 0.08,
+        scrollTrigger: { trigger: '.others-rail', start: 'top 90%', once: true },
+      })
+    })
+  }, { scope: detailRef, dependencies: [otherMenus.length, menuId], revertOnUpdate: true })
+
   if (loading) {
     return (
-      <main className="frame pt-4 pb-10 sm:pt-6 sm:pb-14" role="status" aria-label="Memuat detail menu…">
-        <div className="h-11 w-48 rounded-(--radius-pill) bg-white/80 animate-pulse motion-reduce:animate-none" />
-        <div className="menu-detail-card animate-pulse motion-reduce:animate-none">
-          <div className="aspect-4/3 w-full rounded-(--radius-media) bg-accent/55" />
-          <div className="space-y-3">
+      <main className="detail" role="status" aria-label="Memuat detail menu…">
+        <div className="frame detail-layout animate-pulse motion-reduce:animate-none">
+          <div className="detail-media aspect-4/3 rounded-(--radius-card) bg-accent/55" />
+          <div className="detail-info space-y-3">
             <div className="h-6 w-28 rounded-(--radius-pill) bg-accent/60" />
             <div className="h-9 w-2/3 rounded bg-accent/60" />
             <div className="h-7 w-1/3 rounded bg-brand-soft" />
             <div className="h-16 w-full rounded bg-brand-soft" />
-            <div className="h-12 w-52 rounded-(--radius-control) bg-accent/60" />
           </div>
         </div>
       </main>
@@ -325,41 +380,40 @@ function MenuDetail() {
   if (!menu) return <NotFound />
 
   return (
-    <main className="frame pt-4 pb-10 sm:pt-6 sm:pb-14" ref={detailRef}>
-      <Link className="catalog-back" to="/">
-        <span className="catalog-back-arrow" aria-hidden="true">
-          <ArrowLeft size={18} strokeWidth={2.5} />
-        </span>
-        Kembali ke katalog
-      </Link>
-      <article className="menu-detail menu-detail-card">
-        <MenuPhoto menu={menu} tone={menuTone(menu, allMenus)} />
-        <div>
+    <main className="detail" ref={detailRef}>
+      <div className="frame detail-layout">
+        <div className="detail-media">
+          <MenuPhoto menu={menu} tone={menuTone(menu, allMenus)} />
+          <Link className="detail-back" to="/" aria-label="Kembali ke katalog" title="Kembali ke katalog">
+            <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+          </Link>
+        </div>
+        <article className="detail-info">
           <span className="menu-category-badge">{formatCategory(menu.category)}</span>
-          <h1 className="mt-3 text-3xl leading-tight font-extrabold tracking-tight sm:text-5xl">{menu.name}</h1>
-          <p className="price mt-2.5 text-2xl sm:text-3xl">{rupiah.format(menu.price)}</p>
-          <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-ink/90">{menu.description}</p>
-          <div className="mt-6 hidden md:block">
+          <h1 className="detail-title">{menu.name}</h1>
+          <p className="price detail-price">{rupiah.format(menu.price)}</p>
+          <p className="detail-desc">{menu.description}</p>
+          <div className="mt-7 hidden md:block">
             <OrderLink menu={menu} />
           </div>
-        </div>
-      </article>
+        </article>
+      </div>
 
       {otherMenus.length > 0 && (
-        <section className="mt-10 sm:mt-14" aria-labelledby="other-menus-title">
-          <h2 id="other-menus-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Menu lainnya</h2>
-          <ul className="other-menus-grid">
+        <section className="detail-others" aria-labelledby="other-menus-title">
+          <div className="frame flex items-end justify-between gap-3">
+            <h2 id="other-menus-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">Menu lainnya</h2>
+            <Link className="others-all" to="/">Semua menu</Link>
+          </div>
+          <ul className="others-rail">
             {otherMenus.map(item => (
-              <li key={item.slug}>
-                <Link className="other-menu-card" to={`/menu/${item.slug}`}>
-                  <span className="other-menu-thumb" aria-hidden="true">
+              <li key={item.slug} className="others-card">
+                <Link className="others-link" to={`/menu/${item.slug}`}>
+                  <span className="others-thumb" aria-hidden="true">
                     <MenuThumb menu={item} tone={menuTone(item, allMenus)} />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-base font-extrabold text-ink">{item.name}</p>
-                    <p className="price text-sm">{rupiah.format(item.price)}</p>
-                  </div>
-                  <ArrowUpRight size={18} strokeWidth={2.5} className="shrink-0 text-ink/70" aria-hidden="true" />
+                  <span className="others-name">{item.name}</span>
+                  <span className="price others-price">{rupiah.format(item.price)}</span>
                 </Link>
               </li>
             ))}
@@ -370,7 +424,7 @@ function MenuDetail() {
       <div className="detail-sticky-bar">
         <div className="detail-sticky-inner">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-ink/75">Harga</p>
+            <p className="truncate text-xs font-bold text-ink/75">{menu.name}</p>
             <p className="price text-lg leading-tight">{rupiah.format(menu.price)}</p>
           </div>
           <OrderLink menu={menu} />
@@ -390,7 +444,15 @@ function NotFound() {
 }
 
 function PublicLayout() {
+  const { pathname } = useLocation()
+  const layoutRef = useRef(null)
   const footerRef = useRef(null)
+  // Enter-only page transition: BrowserRouter cannot hold the old page back for an exit animation.
+  useGSAP(() => {
+    gsap.matchMedia().add(MOTION_OK, () => {
+      gsap.from('.catalog-layout > main', { autoAlpha: 0, y: 14, duration: 0.5 })
+    })
+  }, { scope: layoutRef, dependencies: [pathname], revertOnUpdate: true })
   useGSAP(() => {
     gsap.matchMedia().add(MOTION_OK, () => {
       gsap.from('.footer-letter', {
@@ -404,7 +466,7 @@ function PublicLayout() {
 
   return (
     <SmoothScroll>
-      <div className="catalog-layout" id="top">
+      <div className="catalog-layout" id="top" ref={layoutRef}>
         <header className="catalog-header">
           <div className="frame flex min-h-16 items-center justify-between">
             {/* TODO(FS-2): pakai logo resmi setelah ada izin owner; sementara wordmark teks. */}
@@ -417,6 +479,7 @@ function PublicLayout() {
           </div>
         </header>
         <Outlet />
+        <WhatsappToast />
         <footer className="catalog-footer" ref={footerRef}>
           <div className="frame footer-main">
             <div>

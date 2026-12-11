@@ -192,6 +192,28 @@ body {
   .hero-food { max-height: min(48svh, 25rem); }
   .hero-splash { width: 155%; }
 }
+/* Price sticker slapped on the box: lowest menu price from the data, never a made-up promo. */
+.hero-sticker {
+  @apply absolute top-[2%] right-[3%] z-10 grid size-24 place-content-center rounded-full border-2 border-ink bg-brand-dark text-center leading-none text-brand-soft sm:size-28;
+  box-shadow: var(--shadow-hard-sm);
+  transform: rotate(12deg);
+  pointer-events: auto;
+}
+.hero-sticker span { @apply text-[.7rem] font-bold tracking-wide uppercase; }
+.hero-sticker strong { @apply mt-1 font-display text-lg font-extrabold sm:text-xl; }
+.hero-sticker::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed rgb(255 244 209 / 45%);
+  border-radius: inherit;
+}
+.hero-art:hover .hero-sticker { animation: sticker-wiggle 600ms var(--ease-spring); }
+@keyframes sticker-wiggle {
+  0%, 100% { rotate: 0deg; }
+  30% { rotate: -10deg; }
+  60% { rotate: 6deg; }
+}
 
 /* Brand ticker ribbon between Hero & Menu */
 .brand-ribbon {
@@ -378,43 +400,56 @@ body {
   text-wrap: balance;
 }
 
-/* Menu detail page */
-.menu-detail-card {
-  @apply mt-5 grid items-center gap-6 rounded-(--radius-card) border-2 border-ink bg-white p-4 sm:p-8 md:grid-cols-[1.05fr_1fr] md:gap-10;
+/* Menu detail page: one big colour block for the menu, one info panel, no card inside a card */
+.detail { @apply pt-3 pb-10 sm:pt-6 sm:pb-16; }
+.detail-layout {
+  @apply grid gap-5 md:grid-cols-[1.1fr_1fr] md:items-center md:gap-12;
+}
+.detail-media {
+  @apply relative overflow-hidden rounded-(--radius-card) border-2 border-ink;
   box-shadow: var(--shadow-hard);
 }
-.menu-detail-card > * { min-width: 0; overflow-wrap: anywhere; }
-.menu-detail-card .menu-photo {
-  @apply rounded-(--radius-media) border-2 border-ink;
+.detail-media .menu-photo { @apply aspect-square rounded-none sm:aspect-4/3; }
+.detail-back {
+  @apply absolute top-3 left-3 grid size-11 place-items-center rounded-full border-2 border-ink bg-brand-soft text-ink;
+  box-shadow: 2px 2px 0 var(--color-ink);
+  transition: transform var(--dur-lift) var(--ease-spring), box-shadow var(--dur-lift) var(--ease-spring), background-color 160ms ease;
 }
+.detail-back:hover { @apply bg-accent; transform: translate(-1px, -1px) rotate(-8deg); box-shadow: var(--shadow-hard-sm); }
+.detail-back:active { transform: translate(1px, 1px); box-shadow: none; transition-duration: var(--dur-press); }
+.detail-info > * { min-width: 0; overflow-wrap: anywhere; }
+.detail-title {
+  @apply mt-3 font-display font-extrabold tracking-tight;
+  font-size: clamp(2.25rem, 8vw, 3.75rem);
+  line-height: .95;
+}
+.detail-price { @apply mt-3 text-3xl sm:text-4xl; }
+.detail-desc { @apply mt-4 max-w-[52ch] text-base leading-relaxed text-ink/85 sm:text-lg; }
 .menu-category-badge {
   @apply inline-flex items-center rounded-(--radius-pill) border-2 border-ink bg-accent px-3.5 py-1 font-display text-xs font-extrabold text-ink;
 }
-.catalog-back {
-  @apply inline-flex min-h-11 items-center gap-3 rounded-(--radius-pill) border-2 border-ink bg-white py-1 pr-5 pl-1 text-sm font-extrabold text-ink;
-  box-shadow: var(--shadow-hard-sm);
-  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-.catalog-back-arrow {
-  @apply grid size-9 shrink-0 place-items-center rounded-full border-2 border-ink bg-accent;
-}
-.catalog-back:hover {
-  @apply bg-brand-soft;
-  transform: translate(-1px, -1px);
-  box-shadow: var(--shadow-hard);
-}
 
-/* Other menus strip on detail page */
-.other-menus-grid {
-  @apply mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3;
+/* Other menus: a swipeable rail on phones, a row of three on wider screens */
+.detail-others { @apply mt-12 sm:mt-16; }
+.others-all { @apply text-sm font-extrabold text-brand-dark underline decoration-2 underline-offset-4 hover:text-ink; }
+.others-rail {
+  @apply mx-auto mt-4 grid max-w-6xl auto-cols-[62%] grid-flow-col gap-3 overflow-x-auto px-4 pt-1 pb-4 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-8;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
 }
-.other-menu-card {
-  @apply flex items-center gap-3.5 rounded-(--radius-card) border-2 border-ink bg-white p-3 transition-transform hover:-translate-y-0.5;
+.others-rail::-webkit-scrollbar { display: none; }
+.others-card { scroll-snap-align: start; }
+.others-link {
+  @apply grid h-full gap-1 rounded-(--radius-card) border-2 border-ink bg-white p-2.5 sm:p-3;
   box-shadow: var(--shadow-hard-sm);
+  transition: transform var(--dur-lift) var(--ease-spring), box-shadow var(--dur-lift) var(--ease-spring);
 }
-.other-menu-thumb {
-  @apply block size-16 shrink-0 overflow-hidden rounded-(--radius-control) border-2 border-ink;
-}
+.others-link:hover { transform: translate(-2px, -2px) rotate(.6deg); box-shadow: var(--shadow-hard); }
+.others-link:active { transform: translate(1px, 1px); box-shadow: var(--shadow-hard-press); transition-duration: var(--dur-press); }
+.others-thumb { @apply mb-1.5 block aspect-4/3 overflow-hidden rounded-(--radius-media) border-2 border-ink; }
+.others-name { @apply truncate font-display text-base font-extrabold sm:text-lg; }
+.others-price { @apply text-base; }
 
 /* Mobile sticky WhatsApp bar on detail page */
 .detail-sticky-bar {
@@ -433,6 +468,16 @@ body {
     padding-bottom: 5rem;
   }
 }
+
+/* "Membuka WhatsApp…" toast */
+.wa-toast {
+  @apply pointer-events-none fixed inset-x-0 bottom-24 z-50 mx-auto flex w-fit items-center gap-2 rounded-(--radius-pill) border-2 border-ink bg-ink px-5 py-3 text-sm font-extrabold text-accent md:bottom-8;
+  box-shadow: 3px 3px 0 var(--color-brand);
+  opacity: 0;
+  transform: translateY(16px) scale(.95);
+  transition: opacity 200ms ease, transform 420ms var(--ease-spring);
+}
+.wa-toast[data-visible="true"] { opacity: 1; transform: none; }
 
 /* How to order: three real steps of the WhatsApp flow */
 .howto { @apply pb-12 sm:pb-20; }
@@ -491,7 +536,9 @@ body {
   .brand-ribbon-track {
     animation: none;
   }
-  .catalog-back,
+  .detail-back,
+  .others-link,
+  .wa-toast,
   .menu-card,
   .menu-card-thumb > *,
   .menu-card-go,
@@ -501,6 +548,7 @@ body {
     transition: none;
     transform: none !important;
   }
+  .hero-art:hover .hero-sticker { animation: none; }
 }
 
 :focus-visible { @apply outline-2 outline-offset-4 outline-ink; }
