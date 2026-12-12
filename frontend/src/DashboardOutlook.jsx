@@ -115,7 +115,7 @@ function Forecast({ report, remote }) {
           <div className="min-w-0">
             <p className="wrap-anywhere font-bold">{menu.name}</p>
             {showEstimate && <p className="mt-0.5 text-sm text-ink/70 tabular-nums">
-              <strong className="text-ink">{format.format(menu.predicted_clicks_7d)}</strong> perkiraan klik
+              Perkiraan dilihat <strong className="text-ink">{format.format(menu.predicted_clicks_7d)} kali</strong>
             </p>}
           </div>
         </li>
