@@ -9,6 +9,7 @@ import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
 import Dashboard from './Dashboard'
+import PromoCalculator from './PromoCalculator'
 import heroMacCheese from './hero-mac-cheese.webp'
 import cheeseSplash from './cheese-splash.webp'
 
@@ -532,6 +533,7 @@ function App() {
         <Route index element={<Navigate to="/admin/menus" replace />} />
         <Route path="login" element={<AdminLogin />} />
         <Route path="menus" element={<AdminMenus />} />
+        <Route path="promo" element={<PromoCalculator />} />
         <Route path="dashboard" element={<Dashboard />} />
       </Route>
     </Routes>
