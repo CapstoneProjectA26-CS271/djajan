@@ -9,8 +9,8 @@ import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
 import Dashboard from './Dashboard'
+import djajanLogo from './djajan-hero-logo.webp'
 import PromoCalculator from './PromoCalculator'
-import heroMacCheese from './hero-mac-cheese.webp'
 import cheeseSplash from './cheese-splash.webp'
 
 // Project format is "Rp25.000" (no space); Intl's IDR currency style would print "Rp 25.000".
@@ -98,7 +98,7 @@ function menuTone(menu, menus) {
   return Math.max(index, 0) % MENU_TONES
 }
 
-// TODO(FS-2): logo dan foto menu belum diizinkan owner untuk dipublikasikan. Selama itu, tampilkan kotak warna
+// TODO(FS-2): foto menu belum diizinkan owner untuk dipublikasikan. Selama itu, tampilkan kotak warna
 // brand berisi nama menu. Setelah izin ada, foto diunggah lewat panel admin dan tampil dari image_url.
 function MenuPhoto({ menu, tone }) {
   if (menu.image_url) {
@@ -184,13 +184,12 @@ function Home() {
 
   useGSAP(() => {
     gsap.matchMedia().add(MOTION_OK, () => {
-      // Headline lines rise out of their own clipped row; the food lands a beat later and then keeps floating.
+      // Headline lines rise out of their own clipped row; the logo lands a beat later.
       gsap.timeline()
         .from('.hero-line > span', { yPercent: 110, duration: 1, stagger: 0.1 })
         .from('.hero-sub', { y: 18, autoAlpha: 0 }, '<0.3')
         .from('.hero-art', { y: 48, rotation: -5, scale: 0.88, autoAlpha: 0, duration: 1.2 }, 0.1)
         .from('.hero-cta', { y: 18, autoAlpha: 0 }, '<0.35')
-      gsap.to('.hero-food', { y: -10, duration: 2.8, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 1.3 })
       gsap.to('.hero-art', {
         yPercent: -10,
         ease: 'none',
@@ -226,20 +225,20 @@ function Home() {
         <span className="catalog-ingredient hero-ingredient-cheddar" aria-hidden="true" />
         <div className="frame hero-layout">
           <div className="hero-copy">
-            <h1 id="catalog-title" aria-label="Mac & Cheese.">
-              <span className="hero-line" aria-hidden="true"><span>Mac &amp;</span></span>
-              <span className="hero-line" aria-hidden="true"><span>Cheese.</span></span>
+            <h1 id="catalog-title" aria-label="Table & Treats">
+              <span className="hero-line" aria-hidden="true"><span>Table &amp;</span></span>
+              <span className="hero-line" aria-hidden="true"><span>Treats</span></span>
             </h1>
             <p className="hero-sub mt-3 max-w-[42ch] text-base font-medium sm:mt-4 sm:text-lg">
-              Creamy, cheesy, bikin happy.
+              Njajanlah sebelum njajan itu dilarang.
               {minPrice !== null && <span className="sr-only"> Mulai {rupiah.format(minPrice)}.</span>}
             </p>
           </div>
-          <div className="hero-art" aria-hidden="true">
+          <div className="hero-art">
             <img className="hero-splash" src={cheeseSplash} alt="" width="2172" height="724" />
-            <img className="hero-food" src={heroMacCheese} alt="" width="1448" height="1086" fetchPriority="high" />
+            <img className="hero-logo" src={djajanLogo} alt="Logo DJAJAN" width="800" height="800" fetchPriority="high" />
             {minPrice !== null && (
-              <span className="hero-sticker"><span>Mulai</span><strong>{rupiah.format(minPrice)}</strong></span>
+              <span className="hero-sticker" aria-hidden="true"><span>Mulai</span><strong>{rupiah.format(minPrice)}</strong></span>
             )}
           </div>
           <a className="hero-cta action w-full justify-center gap-2 sm:col-start-1 sm:row-start-2 sm:w-auto sm:justify-self-start" href="#menu">
