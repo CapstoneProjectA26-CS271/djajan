@@ -1,0 +1,228 @@
+{
+  "version": "v1",
+  "seed": 20261209,
+  "createdAt": "2026-12-09T08:23:47.600Z",
+  "poolSize": 82,
+  "items": [
+    {
+      "no": 1,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 4,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Mau makan enak tanpa bikin dompet nangis? Royale Mac hadir dengan keju leleh, chicken gurih, bikin hati senang. Cuma Rp15.000, santuy aja! 🧀\n#DJAJAN #foodlover #surabayajajan #makannice #njajanlahsebelumnjajanitdilarang"
+    },
+    {
+      "no": 2,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 5,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "threads",
+      "style": "interaksi",
+      "text": "Kamu tim cheesy atau tim chicken? Royale Mac hadir dua‑duanya dalam satu porsi creamy, cuma Rp15.000.\nPilihanmu? Reply di komentar!\nAyo, pesan lewat WhatsApp!\n#DJAJAN #macandcheese #Surabaya"
+    },
+    {
+      "no": 3,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 12,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "whatsapp",
+      "style": "promo",
+      "text": "Konco Njajan, Deluxe Mac siap temani hari kamu! Chicken + lettuce dalam creamy, gurih, segar. Cuma Rp30.000, buruan pesan 🎉🧀"
+    },
+    {
+      "no": 4,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 11,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "threads",
+      "style": "promo",
+      "text": "Deluxe Mac hadir lagi, creamy, gurih, plus chicken & lettuce, pas buat ngisi perut kamu! 🎉 Harga cuma Rp30.000 aja. Njajanlah sebelum njajan itu dilarang!\n#DJAJAN #MacCheese #Surabaya"
+    },
+    {
+      "no": 5,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 6,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "whatsapp",
+      "style": "soft_selling",
+      "text": "Mau makan enak tapi santuy? 💛 Pas banget buat temenin soremu, ada Royale Mac dari DJAJAN yang creamy dan makin kenyang pakai chicken. Cukup Rp15.000 bikin mood on.\n\nNjajanlah sebelum njajan itu dilarang."
+    },
+    {
+      "no": 6,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 16,
+      "group": "promo",
+      "menu": "Deluxe Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Makin asyik cangkruk sore bareng Deluxe Mac dari DJAJAN ✨ Sensasi creamy berpadu pas dengan ayam dan lettuce yang segar bikin mood langsung naik lagi. Tenang Konco Njajan, dompet gak bakal bolong karena cukup bayar Rp25.000 aja (dari harga normal Rp30.000) buat satu porsi kenikmatan ini. Yuk ah,, gas sekarang juga!\n\nNjajanlah sebelum njajan itu dilarang.\n\nPesan lewat WhatsApp atau klik tautan di bawah.\n\n#DJAJAN #DeluxeMac #MacAndCheeseSurabaya #KulinerSurabaya #JajananSurabaya #EnakDanMurah #MakanEnak #SurabayaFoodies"
+    },
+    {
+      "no": 7,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 9,
+      "group": "normal",
+      "menu": "Signature Mac",
+      "channel": "whatsapp",
+      "style": "soft_selling",
+      "text": "Makan siang pas ujan-ujan paling enak cangkruk ditemani Signature Mac 💛 Perpaduan chicken empuk sama saus keju creamy bikin mood balik lagi. Cukup Rp25.000 aja rek! Yuk pesen lewat WhatsApp atau klik tautan di bawah."
+    },
+    {
+      "no": 8,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 10,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Lagi cari temen cangkruk sore-sore yang pas di kantong tapi tetep mbois? 👀 Deluxe Mac jawabannya buat Kang Njajan!\n\nPerpaduan chicken, lettuce, dan saus creamy gurihnya bener-bener gak rewel di mulut. Cukup Rp30.000, perut kenyang hati senang 💛\n\nNjajanlah sebelum njajan itu dilarang.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya!\n\n#DJAJAN #DeluxeMac #MacAndCheese #KulinerSuroboyo #CangkrukSurabaya #JajananEnak #FoodieSurabaya #SnackTime"
+    },
+    {
+      "no": 9,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 13,
+      "group": "promo",
+      "menu": "Classic Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Lagi cari teman cangkruk yang pas buat balikin mood siang ini? 👀 Tenang, ada Classic Mac dari DJAJAN yang siap manjain lidah kamu lewat lelehan saus keju creamy dan macaroni yang uenak puol.\n\nCukup siapkan Rp12.000 dari harga normal Rp15.000, Konco Njajan udah bisa nikmati kelezatan simpel yang nagih pol.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya!\nNjajanlah sebelum njajan itu dilarang.\n\n#DJAJAN #ClassicMac #MacAndCheese #KulinerSBY #JajananSBY #KejuCreamy #MakanSantuy #SurabayaFoodies"
+    },
+    {
+      "no": 10,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 6,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "whatsapp",
+      "style": "promo",
+      "text": "Laper rek? Mending cobain Royale Mac dari DJAJAN! 🧀 Paduan mac & cheese creamy plus chicken gurih ini bikin puas pol. Cuma Rp15.000 ae, buruan pesan sekarang!\n\nNjajanlah sebelum njajan itu dilarang."
+    },
+    {
+      "no": 11,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 11,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "threads",
+      "style": "interaksi",
+      "text": "Kamu tim creamy atau tim chicken? Deluxe Mac punya keduanya, cuma Rp30.000! Pilih yang mana dulu, rek? 🤔\n#DJAJAN #MacAndCheese #KoncoNjajan"
+    },
+    {
+      "no": 12,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 4,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "instagram",
+      "style": "promo",
+      "text": "Royale Mac, mac & cheese creamy plus chicken gurih, cocok buat ngisi perut sambil nonton drama. Harga cuma Rp15.000, mantap kan? 😋\n#DJAJAN #macandcheese #surabayafood #foodie #njajanlahsebelumnjajanitdilarang"
+    },
+    {
+      "no": 13,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 10,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "instagram",
+      "style": "promo",
+      "text": "Deluxe Mac siap temani hari kamu! Creamy, gurih, ada chicken sama lettuce, cocok buat ngisi perut sambil ngerjain tugas. Cuma Rp30.000, langsung gas ke DJAJAN! 😋\n#DJAJAN #MacAndCheese #SurabayaEats #Foodie #MakanEnak #Affordable #SnackTime #NjajanlahSebelumNjajanItuDilarang"
+    },
+    {
+      "no": 14,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 1,
+      "group": "normal",
+      "menu": "Classic Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Mau makan enak tanpa bikin dompet nangis? Classic Mac cuma Rp15.000, creamy dan gurih pas buat lunch santuy. 🍽\nCoba deh, bakal nambah mood happy! #DJAJAN #macandcheese #surabayalove #foodlover #njajanlahsebelumnjajanitdilarang"
+    },
+    {
+      "no": 15,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 11,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "threads",
+      "style": "interaksi",
+      "text": "Konco Njajan, tim makan siang buru-buru atau tim makan santai nih? Apa pun gayanya, Deluxe Mac siap nemenin hari koen biar makin seru. Rasanya creamy, gurih, plus ada segar-segarnya dari lettuce dan chicken. Cukup bayar Rp30.000 udah bisa kenyang. Yuk langsung sikat lewat WhatsApp atau klik tautan di bawah!\n\nNjajanlah sebelum njajan itu dilarang\n#DJAJAN #JajananSurabaya #DeluxeMac"
+    },
+    {
+      "no": 16,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 10,
+      "group": "normal",
+      "menu": "Deluxe Mac",
+      "channel": "instagram",
+      "style": "promo",
+      "text": "Makan siang enak pol gak pake ribet, Konco Njajan? 🧀 Langsung sikat Deluxe Mac yang creamy, gurih, plus potongan chicken dan lettuce yang seger rek!\n\nCuma Rp30.000 aja, mood langsung balik bagus. Mijan jamin nagih!\n\nNjajanlah sebelum njajan itu dilarang.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya lur!\n\n#DJAJAN #DeluxeMac #MacAndCheeseSurabaya #KulinerSurabaya #JajananSurabaya #EnakPol #MakanEnak #SurabayaFoodies"
+    },
+    {
+      "no": 17,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 5,
+      "group": "normal",
+      "menu": "Royale Mac",
+      "channel": "threads",
+      "style": "promo",
+      "text": "Royale Mac – creamy mac & cheese plus chicken, gurih dan bikin kenyang cuma Rp15.000.\nKamu rek, siap nyeruput? 😋\nPesan lewat WhatsApp sekarang!\n#DJAJAN #macandcheese #Surabaya"
+    },
+    {
+      "no": 18,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 15,
+      "group": "promo",
+      "menu": "Signature Mac",
+      "channel": "whatsapp",
+      "style": "soft_selling",
+      "text": "Lagi butuh mood booster pas jam makan? 💛 Signature Mac siap bikin hari koen makin mbois dengan chicken empuk dan saus keju creamy. Cuma Rp20.000 pol! Pesan lewat WhatsApp atau klik tautan di bawah."
+    },
+    {
+      "no": 19,
+      "provider": "groq",
+      "source": "caption-provider-v3-results.json#raw-groq",
+      "case_no": 13,
+      "group": "promo",
+      "menu": "Classic Mac",
+      "channel": "instagram",
+      "style": "promo",
+      "text": "Classic Mac lagi promo! 🎉 Hanya Rp12.000 (normal Rp15.000) buat kamu yang suka keju creamy. Gak cangs ta? Cepet pesan, konco Njajan! #DJAJAN #MacAndCheese #Surabaya #MakanEnak #Foodie #Promo"
+    },
+    {
+      "no": 20,
+      "provider": "gemini",
+      "source": "caption-provider-v1-results.json#raw-gemini",
+      "case_no": 7,
+      "group": "normal",
+      "menu": "Signature Mac",
+      "channel": "instagram",
+      "style": "soft_selling",
+      "text": "Sore-sore paling pas kalau cangkruk santuy sambil nemenin perut keroncongan pake Signature Mac dari DJAJAN seharga Rp25.000 ae rek! Porsinya pas, creamy-nya juara, dijamin bikin hari koen makin mbois.\n\nNjajanlah sebelum njajan itu dilarang.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Kang Njajan!\n\n#DJAJAN #SignatureMac #MacAndCheese #KulinerSurabaya #EnakPol #CangkrukSurabaya #JajananHits #FoodPorn"
+    }
+  ]
+}
