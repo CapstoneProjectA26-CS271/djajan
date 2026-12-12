@@ -448,6 +448,62 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /api/admin/ai/vision/extract:
+    post:
+      tags: [admin-ai]
+      summary: Baca nama & harga menu dari foto (AI Vision)
+      description: |
+        Satu foto di field `image`; JPG, PNG, atau WEBP (dicek dari isi file); maksimal 10 MB dan 40 megapiksel.
+        Foto diputar sesuai EXIF, diperkecil (sisi terpanjang ≤ 1600 px), dan dikirim ulang ke Gemini sebagai JPEG
+        tanpa metadata (EXIF/GPS terbuang). Hasil hanya **draf** dan tidak disimpan. Batas AI bersama caption:
+        10 permintaan per admin per menit.
+      operationId: extractMenuFromPhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '200':
+          description: Draf menu dari foto
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, warnings]
+                        properties:
+                          items:
+                            type: array
+                            maxItems: 50
+                            items:
+                              type: object
+                              required: [name, price, price_text, confidence, needs_review]
+                              properties:
+                                name: { type: string, maxLength: 100 }
+                                price: { type: [integer, 'null'], description: Rupiah; null bila tidak terbaca }
+                                price_text: { type: [string, 'null'], description: Harga persis seperti di foto }
+                                confidence: { type: number, minimum: 0, maximum: 1 }
+                                needs_review: { type: boolean, description: 'true bila confidence < 0.6, harga null, atau harga diasumsikan' }
+                          warnings: { type: array, maxItems: 10, items: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413':
+          description: File lebih dari 10 MB atau resolusi lebih dari 40 megapiksel
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fail' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
   /api/admin/analytics/summary:
     get:
       tags: [admin-analytics]

@@ -148,9 +148,27 @@ bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 
 `POST /api/admin/ai/vision/extract` respons:
 ```json
-{ "status": "success", "data": { "items": [ { "name": "Dimsum Mentai", "price": 25000, "confidence": 0.92 } ], "warnings": ["Foto kurang jelas di bagian bawah"] } }
+{
+  "status": "success",
+  "data": {
+    "items": [
+      { "name": "Dimsum Mentai", "price": 25000, "price_text": "25k", "confidence": 0.92, "needs_review": false },
+      { "name": "Es Teh", "price": null, "price_text": null, "confidence": 0.4, "needs_review": true }
+    ],
+    "warnings": ["Harga Es Teh tidak terbaca, isi manual."]
+  }
+}
 ```
-Hasil **tidak** disimpan otomatis.
+- Hasil **tidak** disimpan otomatis; owner mengecek draf di form menu (docs/AI_SPEC.md §2).
+- Foto: satu file di field `image`, JPG/PNG/WEBP (dicek dari isi file), maksimal **10 MB** dan **40 megapiksel**.
+  Backend memutar foto sesuai EXIF, memperkecil sisi terpanjang ke ≤ 1600 px, lalu mengirim ulang sebagai JPEG.
+  Re-encode ini **membuang semua metadata** (EXIF, lokasi GPS, ICC), jadi metadata tidak ikut terkirim ke Gemini.
+- `price` integer rupiah atau `null` (tidak terbaca); `price_text` = harga persis seperti di foto.
+  `needs_review = true` bila `confidence < 0.6`, `price` `null`, atau harga diasumsikan (mis. `25` dibaca `25000`).
+  Maksimal 50 item dan 10 warning.
+- 400: tanpa foto, bukan JPG/PNG/WEBP, atau foto rusak. 413: lebih dari 10 MB atau 40 megapiksel.
+  429: batas AI bersama caption (10 per admin per menit). 503: Gemini belum dikonfigurasi, mati, atau dua kali
+  membalas format salah ("AI Vision sedang tidak bisa dipakai. Isi menu secara manual.").
 
 ## Admin – Analytics & Rekomendasi
 
