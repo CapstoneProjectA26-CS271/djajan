@@ -3,16 +3,14 @@ import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useP
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, MapPin, MessageSquare, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, MapPin, UserRound } from 'lucide-react'
 import { MOTION_OK, SmoothScroll } from './smooth-scroll'
 import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
 import Dashboard from './Dashboard'
-import djajanLogo from './djajan-hero-logo.png'
+import djajanLogo from './djajan-hero-logo.webp'
 import cheeseSplash from './cheese-splash.webp'
-import MenuReviews, { ReviewScore } from './MenuReviews'
-import { readReviewPreview } from './menu-review-preview'
 
 // Project format is "Rp25.000" (no space); Intl's IDR currency style would print "Rp 25.000".
 const rupiah = { format: amount => `Rp${amount.toLocaleString('id-ID')}` }
@@ -91,13 +89,6 @@ function OrderLink({ menu, compact = false, className = '' }) {
   )
 }
 
-function ReviewLink({ menu }) {
-  return <Link className="menu-review" to={`/menu/${menu.slug}#tulis-ulasan`}>
-    <MessageSquare size={17} strokeWidth={2} aria-hidden="true" />
-    Tulis ulasan<span className="sr-only"> untuk {menu.name}</span>
-  </Link>
-}
-
 // Without photos every menu looked the same, so each gets one of four brand colour pairs by its place in the
 // catalog list. The detail page loads the same list, so a menu keeps its colour there.
 const MENU_TONES = 4
@@ -154,7 +145,7 @@ function BrandRibbon() {
   )
 }
 
-function MenuCard({ menu, tone, summary }) {
+function MenuCard({ menu, tone }) {
   const detailPath = `/menu/${menu.slug}`
   return (
     <li className="min-w-0">
@@ -172,19 +163,8 @@ function MenuCard({ menu, tone, summary }) {
         <ArrowUpRight className="menu-card-go" size={20} strokeWidth={2.5} aria-hidden="true" />
         <div className="menu-card-foot">
           <p className="price menu-card-price">{rupiah.format(menu.price)}</p>
-          <div className="menu-card-actions">
-            <OrderLink menu={menu} compact />
-            <ReviewLink menu={menu} />
-          </div>
+          <OrderLink menu={menu} compact />
         </div>
-        {summary && <Link className="menu-review-preview" to={`${detailPath}#ulasan`}>
-          <span className="flex flex-wrap items-center justify-between gap-1">
-            <ReviewScore summary={summary} />
-            <span className="text-xs font-bold text-brand-dark">Pratinjau</span>
-          </span>
-          <span className="line-clamp-1 wrap-anywhere text-sm font-normal text-ink/70">{summary.sample ? 'Contoh: ' : 'Lokal: '}“{summary.latest_comment}”</span>
-          <span className="sr-only"> · Baca ulasan {menu.name}</span>
-        </Link>}
       </article>
     </li>
   )
@@ -313,10 +293,7 @@ function Home() {
           )}
           {menus.length > 0 && (
             <ul id="catalog-menu-grid" className="menu-grid mt-7" aria-label="Daftar menu">
-              {menus.map(menu => {
-                const summary = readReviewPreview(menu.slug)
-                return <MenuCard key={menu.slug} menu={menu} tone={menuTone(menu, allMenus)} summary={summary.review_count ? summary : null} />
-              })}
+              {menus.map(menu => <MenuCard key={menu.slug} menu={menu} tone={menuTone(menu, allMenus)} />)}
             </ul>
           )}
         </div>
@@ -420,8 +397,6 @@ function MenuDetail() {
           </div>
         </article>
       </div>
-
-      <MenuReviews key={menu.id} menu={menu} />
 
       {otherMenus.length > 0 && (
         <section className="detail-others" aria-labelledby="other-menus-title">
