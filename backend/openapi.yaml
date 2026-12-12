@@ -634,6 +634,35 @@ paths:
                                 wape: { type: [number, 'null'], description: Hanya bila display_mode = number }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/admin/forecast/refresh:
+    post:
+      tags: [admin-analytics]
+      summary: Minta workflow prediksi dijalankan sekarang
+      description: |
+        Memicu forecast.yml di branch main lewat GitHub API (input default workflow). 202 berarti run sudah diminta;
+        hasilnya muncul di analytics/forecast dan analytics/posting-time beberapa menit kemudian. Maks. 1 permintaan
+        berhasil per 10 menit untuk seluruh aplikasi; permintaan yang gagal tidak dihitung. 503 bila
+        GITHUB_DISPATCH_TOKEN kosong atau GitHub menolak/tidak bisa dihubungi.
+      operationId: requestForecastRefresh
+      responses:
+        '202':
+          description: Workflow prediksi sudah diminta jalan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [requested_at]
+                        properties:
+                          requested_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
 components:
   securitySchemes:
     bearerAuth:

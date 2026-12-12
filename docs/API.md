@@ -259,3 +259,16 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
   Selain itu `display_mode` mengikuti `menu_forecast.display_mode` (lihat `docs/AI_SPEC.md`, "Prediksi").
 - `predicted_clicks_7d` dan `wape` menu **hanya** ada bila `display_mode` = `"number"`.
 - Belum ada run → `run: null`, `show_numbers: false`, `menus: []` (200, bukan error).
+
+`POST /api/admin/forecast/refresh` (tanpa body) memicu workflow `forecast.yml` di branch `main` lewat GitHub API, memakai
+nilai default input workflow. Respons 202:
+```json
+{ "status": "success", "data": { "requested_at": "2026-12-12T15:00:00.000Z" } }
+```
+- 202 hanya berarti workflow sudah diminta jalan. Hasilnya muncul di `forecast` dan `posting-time` beberapa menit
+  kemudian, setelah run selesai.
+- Maks. 1 permintaan berhasil per 10 menit untuk seluruh aplikasi (bukan per admin) → 429. Permintaan yang gagal (503)
+  tidak dihitung.
+- 503 `"Pembaruan prediksi belum diaktifkan."` bila `GITHUB_DISPATCH_TOKEN` kosong. Di production token ini sengaja
+  dikosongkan selama workflow masih menulis ke database dev.
+- 503 `"Gagal meminta pembaruan prediksi. Coba lagi nanti."` bila GitHub menolak atau tidak bisa dihubungi (batas 10 detik).

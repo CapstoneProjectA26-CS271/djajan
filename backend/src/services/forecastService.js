@@ -4,10 +4,17 @@ import {
   listMenuForecast,
   listPostingTimeStats,
 } from '../repositories/forecastRepository.js';
+import { env } from '../config/env.js';
+import { ServiceUnavailableError } from '../utils/errors.js';
 
 const HORIZON_DAYS = 7;
 // docs/AI_SPEC.md, "Prediksi": above this run WAPE (or without one) every menu shows as rank only.
 const WAPE_LIMIT = 0.25;
+
+const FORECAST_DISPATCH_URL =
+  'https://api.github.com/repos/CapstoneProjectA26-CS271/djajan/actions/workflows/forecast.yml/dispatches';
+const DISPATCH_TIMEOUT_MS = 10_000;
+const REFRESH_FAILED = 'Gagal meminta pembaruan prediksi. Coba lagi nanti.';
 
 function hoursOfDay(rows) {
   const clicksByHour = new Map(rows.map((row) => [row.hour, row.clicks]));
@@ -67,4 +74,36 @@ export async function getMenuForecast() {
     horizon_days: HORIZON_DAYS,
     menus,
   };
+}
+
+/** POST /api/admin/forecast/refresh: starts forecast.yml on main. The run finishes a few minutes later. */
+export async function requestForecastRefresh() {
+  if (!env.GITHUB_DISPATCH_TOKEN) {
+    throw new ServiceUnavailableError('Pembaruan prediksi belum diaktifkan.');
+  }
+
+  let response;
+  try {
+    response = await fetch(FORECAST_DISPATCH_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      // No inputs: the workflow defaults decide the data window and whether synthetic data is used.
+      body: JSON.stringify({ ref: 'main' }),
+      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new ServiceUnavailableError(REFRESH_FAILED, { cause: err });
+  }
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 200);
+    throw new ServiceUnavailableError(REFRESH_FAILED, {
+      cause: new Error(`GitHub workflow dispatch ${response.status}: ${detail}`),
+    });
+  }
+
+  return { requested_at: new Date().toISOString() };
 }
