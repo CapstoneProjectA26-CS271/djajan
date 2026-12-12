@@ -1,0 +1,70 @@
+# Jalankan pipeline forecast (jam posting + prediksi tren menu) secara terjadwal
+# dan manual, menulis ke database lewat FORECAST_DB_URL (secret repo).
+# Hanya berjalan di main lewat schedule/workflow_dispatch; tidak dipicu push/PR,
+# supaya run ke database tidak terjadi dari branch/PR sembarangan.
+# Secret yang wajib ada di Settings -> Secrets and variables -> Actions:
+# FORECAST_DB_URL (URL database djajan-dev untuk job forecast).
+
+name: Forecast
+
+on:
+  schedule:
+    # 01.00 WIB setiap hari (18.00 UTC hari sebelumnya).
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      data_days:
+        description: 'Jumlah hari data yang dibaca (jendela terakhir dari tanggal data terakhir)'
+        required: false
+        default: 60
+        type: number
+      use_synthetic:
+        description: '1 = hanya data sintetis, 0 = hanya data asli'
+        required: false
+        default: '1'
+        type: choice
+        options:
+          - '1'
+          - '0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ml-pipeline
+    env:
+      FORECAST_DB_URL: ${{ secrets.FORECAST_DB_URL }}
+      DATA_DAYS: ${{ inputs.data_days || '60' }}
+      USE_SYNTHETIC: ${{ inputs.use_synthetic || '1' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Periksa secret FORECAST_DB_URL
+        run: |
+          if [[ -z "$FORECAST_DB_URL" ]]; then
+            echo "::error::Secret FORECAST_DB_URL belum diisi di Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ml-pipeline/requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - run: pytest
+
+      - name: Jalankan pipeline forecast
+        run: python main.py

@@ -83,6 +83,18 @@ def test_run_pipeline_success(monkeypatch):
     conn.__enter__.return_value = conn
     conn.__exit__.return_value = False
 
+    monkeypatch.setattr(
+        pipeline_main,
+        "predict_menu_trend",
+        lambda cur, run_id, **kwargs: {
+            "rows": 28,
+            "pooled_wape_fraction": 0.1611,
+            "data_days": 60,
+            "insufficient_data": False,
+            "per_menu": {},
+        },
+    )
+
     status = pipeline_main.run_pipeline(conn, data_days=30, use_synthetic=False)
 
     assert status == "success"
@@ -91,12 +103,12 @@ def test_run_pipeline_success(monkeypatch):
     assert last_params == (
         "success",
         7,
-        "posting_time_stats: 5 baris dari 7 hari data; menu_forecast belum diintegrasikan.",
+        "posting_time_stats: 5 baris dari 7 hari data; menu_forecast: 28 baris; WAPE gabungan 0.1611.",
         "run-abc",
     )
 
 
-def test_run_pipeline_insufficient_data():
+def test_run_pipeline_insufficient_data(monkeypatch):
     cur = MagicMock()
     cur.fetchone.side_effect = [("run-empty",), (0,)]
     cur.rowcount = 0
@@ -108,6 +120,18 @@ def test_run_pipeline_insufficient_data():
     conn.cursor.return_value = cur
     conn.__enter__.return_value = conn
     conn.__exit__.return_value = False
+
+    monkeypatch.setattr(
+        pipeline_main,
+        "predict_menu_trend",
+        lambda cur, run_id, **kwargs: {
+            "rows": 0,
+            "pooled_wape_fraction": None,
+            "data_days": 0,
+            "insufficient_data": True,
+            "per_menu": {},
+        },
+    )
 
     status = pipeline_main.run_pipeline(conn, data_days=30, use_synthetic=False)
 
@@ -143,3 +167,35 @@ def test_run_pipeline_records_failed_and_reraises(monkeypatch):
     last_sql, last_params = cur.execute.call_args_list[-1][0]
     assert "SET status = 'failed'" in last_sql
     assert last_params == ("db error", "run-fail")
+
+def test_run_pipeline_insufficient_when_menu_missing(monkeypatch):
+    cur = MagicMock()
+    cur.fetchone.side_effect = [("run-menu",), (7,)]
+    cur.rowcount = 5
+    cur.__enter__.return_value = cur
+    cur.__exit__.return_value = False
+
+    conn = MagicMock()
+    conn.closed = 0
+    conn.cursor.return_value = cur
+    conn.__enter__.return_value = conn
+    conn.__exit__.return_value = False
+
+    monkeypatch.setattr(
+        pipeline_main,
+        "predict_menu_trend",
+        lambda cur, run_id, **kwargs: {
+            "rows": 0,
+            "pooled_wape_fraction": None,
+            "data_days": 0,
+            "insufficient_data": True,
+            "per_menu": {},
+        },
+    )
+
+    status = pipeline_main.run_pipeline(conn, data_days=30, use_synthetic=False)
+
+    assert status == "insufficient_data"
+    last_sql, last_params = cur.execute.call_args_list[-1][0]
+    assert "UPDATE forecast_runs" in last_sql
+    assert "menu_forecast: 0 baris" in last_params[2]
