@@ -36,3 +36,15 @@ export function validateSummaryQuery(query) {
 
   return { from: query.from, to: query.to, includeSynthetic: synthetic === 'true' };
 }
+
+// Channels are lowercase utm_source values (the ml-pipeline stores LOWER(TRIM(utm_source))).
+const CHANNEL_PATTERN = /^[a-z0-9_-]{1,50}$/;
+
+/** Query of GET /api/admin/analytics/posting-time. Without `channel` every channel is returned. */
+export function validatePostingTimeQuery(query) {
+  if (query.channel === undefined) return { channel: null };
+  if (typeof query.channel !== 'string' || !CHANNEL_PATTERN.test(query.channel)) {
+    fail('channel hanya boleh huruf kecil, angka, - atau _ (maksimal 50 karakter)');
+  }
+  return { channel: query.channel };
+}
