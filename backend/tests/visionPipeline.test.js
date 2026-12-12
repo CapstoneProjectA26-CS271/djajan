@@ -88,6 +88,49 @@ describe('extractMenuFromImage', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  describe('one time budget (GEMINI_VISION_TIMEOUT_MS) for the whole extraction', () => {
+    beforeEach(() => {
+      vi.stubEnv('GEMINI_VISION_TIMEOUT_MS', '10000');
+      vi.spyOn(AbortSignal, 'timeout');
+    });
+
+    it('gives the retry only the time that is left', async () => {
+      // deadline from 1000 → 11000; first call starts at 1000, the retry at 8000.
+      vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1000).mockReturnValueOnce(8000);
+      vi.mocked(fetch).mockResolvedValueOnce(geminiAnswer('bukan json')).mockResolvedValueOnce(geminiAnswer(GOOD));
+
+      await extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg' });
+
+      expect(vi.mocked(AbortSignal.timeout).mock.calls.map(([ms]) => ms)).toEqual([10000, 3000]);
+    });
+
+    it('does not retry when the budget is already spent', async () => {
+      vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1000).mockReturnValueOnce(11000);
+      vi.mocked(fetch).mockResolvedValueOnce(geminiAnswer('bukan json'));
+
+      await expect(extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg' })).rejects.toThrow(LlmError);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses a deadline given by the caller', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(5000);
+      vi.mocked(fetch).mockResolvedValueOnce(geminiAnswer(GOOD));
+
+      await extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg', deadline: 12000 });
+
+      expect(vi.mocked(AbortSignal.timeout).mock.calls.map(([ms]) => ms)).toEqual([7000]);
+    });
+
+    it('does not retry a timeout', async () => {
+      vi.mocked(fetch).mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
+
+      await expect(extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg' })).rejects.toThrow(
+        'Gemini Vision tidak menjawab dalam 10000 ms',
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('reports an HTTP error as an LlmError with its status', async () => {
     vi.mocked(fetch).mockResolvedValue(geminiAnswer('high demand', 503));
 

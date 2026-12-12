@@ -88,6 +88,18 @@ describe('loadAiEnv', () => {
   });
 });
 
+describe('loadAiEnv GEMINI_VISION_TIMEOUT_MS', () => {
+  it.each([
+    [undefined, 30000],
+    ['45000', 45000],
+    ['abc', 30000],
+    ['1000', 30000],
+    ['999999', 30000],
+  ])('reads %s as %i ms', (raw, expected) => {
+    expect(loadAiEnv({ GEMINI_VISION_TIMEOUT_MS: raw }).geminiVisionTimeoutMs).toBe(expected);
+  });
+});
+
 describe('storage settings', () => {
   const storageVars = {
     SUPABASE_URL: 'https://abcdefgh.supabase.co/',
