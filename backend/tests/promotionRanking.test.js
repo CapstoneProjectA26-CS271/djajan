@@ -42,7 +42,7 @@ describe('rankPromotions', () => {
       caption_request: { menu_id: 'm-classic', trend_hint: true },
     });
     expect(recommendations[1].reasons).toEqual([
-      'Prediksi tren naik (skor +0,15), perkiraan 20 klik WhatsApp di periode prediksi.',
+      'Prediksi tren naik (skor +0,15), perkiraan dilihat 20 kali di periode prediksi.',
       'Klik WhatsApp 7 hari terakhir 18, naik dari 12 pada 7 hari sebelumnya (+50%).',
     ]);
     // Growth from zero has no percentage.

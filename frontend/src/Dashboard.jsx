@@ -5,6 +5,7 @@ import { useGSAP } from '@gsap/react'
 import { MOTION_OK } from './smooth-scroll'
 import { channels, demoReport, reportFromSummary } from './dashboard-data'
 import { useLoad } from './use-load'
+import DashboardOutlook from './DashboardOutlook'
 
 const format = new Intl.NumberFormat('id-ID')
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 2 })
@@ -266,5 +267,6 @@ export default function Dashboard() {
       {report.sessions > 0 && report.menus.length > 0 && <div className="dash-reveal"><Favorites menus={report.menus} /></div>}
       <div className="dash-reveal"><CaptionGroups groups={report.captionGroups} /></div>
     </>}
+    <DashboardOutlook demo={demo} token={token} logout={logout} />
   </main>
 }

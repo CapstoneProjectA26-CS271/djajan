@@ -528,6 +528,112 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/admin/analytics/posting-time:
+    get:
+      tags: [admin-analytics]
+      summary: Klik WhatsApp per jam dan jam rekomendasi per kanal
+      description: |
+        Dari run prediksi terbaru berstatus success yang punya baris posting_time_stats. `hours` selalu 24 baris
+        (jam Asia/Jakarta), jam tanpa klik bernilai 0. Belum ada run → `run: null`. Definisi lengkap di docs/API.md.
+      operationId: getPostingTime
+      parameters:
+        - { name: channel, in: query, required: false, schema: { type: string, pattern: '^[a-z0-9_-]{1,50}$' } }
+      responses:
+        '200':
+          description: Jam posting per kanal
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [run, timezone, channels]
+                        properties:
+                          run:
+                            oneOf:
+                              - type: 'null'
+                              - type: object
+                                required: [finished_at, data_days, used_synthetic]
+                                properties:
+                                  finished_at: { type: string, format: date-time }
+                                  data_days: { type: [integer, 'null'] }
+                                  used_synthetic: { type: boolean }
+                          timezone: { type: string, enum: [Asia/Jakarta] }
+                          channels:
+                            type: array
+                            items:
+                              type: object
+                              required: [channel, recommended_hours, hours]
+                              properties:
+                                channel: { type: string }
+                                recommended_hours: { type: array, items: { type: integer, minimum: 0, maximum: 23 } }
+                                hours:
+                                  type: array
+                                  minItems: 24
+                                  maxItems: 24
+                                  items:
+                                    type: object
+                                    required: [hour, clicks]
+                                    properties:
+                                      hour: { type: integer, minimum: 0, maximum: 23 }
+                                      clicks: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/admin/analytics/forecast:
+    get:
+      tags: [admin-analytics]
+      summary: Ranking menu naik daun dari prediksi terakhir
+      description: |
+        Dari run prediksi terbaru berstatus success yang punya baris menu_forecast. `show_numbers` false bila WAPE run
+        > 0.25 atau null; maka semua menu `display_mode: rank`. `predicted_clicks_7d` dan `wape` menu hanya ada bila
+        `display_mode` = number. Belum ada run → `run: null`. Definisi lengkap di docs/API.md.
+      operationId: getMenuForecast
+      responses:
+        '200':
+          description: Prediksi menu 7 hari
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [run, show_numbers, horizon_days, menus]
+                        properties:
+                          run:
+                            oneOf:
+                              - type: 'null'
+                              - type: object
+                                required: [finished_at, data_days, wape, used_synthetic]
+                                properties:
+                                  finished_at: { type: string, format: date-time }
+                                  data_days: { type: [integer, 'null'] }
+                                  wape: { type: [number, 'null'] }
+                                  used_synthetic: { type: boolean }
+                          show_numbers: { type: boolean }
+                          horizon_days: { type: integer, enum: [7] }
+                          menus:
+                            type: array
+                            items:
+                              type: object
+                              required: [rank, menu_id, name, slug, trend_score, display_mode]
+                              properties:
+                                rank: { type: integer, minimum: 1 }
+                                menu_id: { type: string, format: uuid }
+                                name: { type: string }
+                                slug: { type: string }
+                                trend_score: { type: [number, 'null'] }
+                                display_mode: { type: string, enum: [number, rank] }
+                                predicted_clicks_7d: { type: number, description: Hanya bila display_mode = number }
+                                wape: { type: [number, 'null'], description: Hanya bila display_mode = number }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     bearerAuth:

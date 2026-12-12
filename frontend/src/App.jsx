@@ -10,6 +10,7 @@ import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
 import Dashboard from './Dashboard'
 import djajanLogo from './djajan-hero-logo.webp'
+import PromoCalculator from './PromoCalculator'
 import cheeseSplash from './cheese-splash.webp'
 
 // Project format is "Rp25.000" (no space); Intl's IDR currency style would print "Rp 25.000".
@@ -531,6 +532,7 @@ function App() {
         <Route index element={<Navigate to="/admin/menus" replace />} />
         <Route path="login" element={<AdminLogin />} />
         <Route path="menus" element={<AdminMenus />} />
+        <Route path="promo" element={<PromoCalculator />} />
         <Route path="dashboard" element={<Dashboard />} />
       </Route>
     </Routes>
