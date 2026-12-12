@@ -23,7 +23,7 @@ function buildReasons({ trend, clicks }) {
   if (trend && trend.trend_score > 0) {
     reasons.push(
       `Prediksi tren naik (skor ${formatScore(trend.trend_score)}), perkiraan ` +
-        `${Math.round(trend.predicted_clicks)} klik WhatsApp di periode prediksi.`,
+        `dilihat ${Math.round(trend.predicted_clicks)} kali di periode prediksi.`,
     );
   }
   if (clicks.this_week > clicks.last_week) {

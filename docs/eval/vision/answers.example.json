@@ -1,0 +1,18 @@
+{
+  "01-cetak-banner.jpg": {
+    "type": "cetak",
+    "items": [
+      { "name": "Classic Mac", "price": 15000 },
+      { "name": "Royale Mac", "price": 15000 },
+      { "name": "Signature Mac", "price": 25000 },
+      { "name": "Deluxe Mac", "price": 30000 }
+    ]
+  },
+  "02-tulisan-papan.jpg": {
+    "type": "tulisan tangan",
+    "items": [
+      { "name": "Es Teh S", "price": 5000 },
+      { "name": "Es Teh L", "price": 7000 }
+    ]
+  }
+}

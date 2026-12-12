@@ -61,6 +61,8 @@ Ditulis ulang di sini; dipakai sebagai few-shot internal.
    `backend/src/services/ai/captionRules.js` (gratis, free, diskon/disc, promo, potongan harga, cashback, voucher, kupon,
    bonus, flash sale, harga spesial/coret, hemat N, N% off, beli N gratis/dapat N, buy N get N, B1G1, BOGO).
    Kata makanan seperti "potongan chicken" atau "100% keju" tidak dianggap penawaran.
+6. Tidak menyebut nama persona atau admin (`Mijan`, `Mijo`, `Mimin`, sebagai kata utuh, huruf besar/kecil apa pun);
+   caption selalu bersuara sebagai DJAJAN (issue #25). Perbaikan deterministik membuang kalimat yang menyebutnya.
 
 Gagal → generate ulang 1x dengan pesan kesalahan spesifik → masih gagal → perbaiki deterministik
 (ganti harga dengan nilai DB) atau pakai template untuk varian itu. Catat `provider` di tabel `captions`.
@@ -90,7 +92,10 @@ extra_note) belum diterapkan.
 
 ## Prediksi tren menu (ml-pipeline, DS-1)
 
-Klik WhatsApp per menu per hari sering 0, sehingga MAPE tidak terdefinisi. Metrik utama adalah **WAPE**:
+Event yang diprediksi: event_type = 'menu_view'. predicted_clicks di menu_forecast adalah jumlah tampilan detail menu (menu_view) yang diprediksi per hari, bukan jumlah klik tombol WhatsApp (wa_click).
+Alasannya: wa_click per menu per hari sangat jarang dan sering 0, sehingga tidak cukup untuk melatih dan mengevaluasi model tren harian, dan WAPE-nya kosong atau tinggi. menu_view jauh lebih banyak dan tercatat setiap menu dibuka, sehingga trennya bisa dihitung. Label di dashboard harus menyebutnya tampilan atau prediksi tampilan menu, bukan klik WhatsApp. Bila data wa_click per menu per hari sudah cukup banyak di masa depan, wa_click dapat dicoba lagi sebagai target prediksi dan dievaluasi ulang dengan WAPE yang sama.
+
+Metrik utama adalah **WAPE**:
 `Σ |aktual − prediksi| / Σ aktual`, dihitung pada periode holdout (hari-hari terakhir yang tidak dipakai melatih
 model). Semua WAPE disimpan sebagai pecahan (`0.25` = 25%).
 

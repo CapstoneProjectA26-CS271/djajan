@@ -9,6 +9,7 @@ import psycopg2
 from dotenv import load_dotenv
 
 from posting_time_stats import SUPPORTED_CHANNELS, posting_time_stats
+from predict_trend_db import predict_menu_trend
 
 DEFAULT_DATA_DAYS = 30
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -112,20 +113,37 @@ def run_pipeline(conn, data_days: int, use_synthetic: bool) -> str:
                     f"(data {actual_days} hari dari jendela {data_days} hari)."
                 )
 
-                #TODO: integrate menu_forecast
+                menu_result = predict_menu_trend(
+                    cur,
+                    run_id,
+                    data_days=data_days,
+                    use_synthetic=use_synthetic,
+                )
+                rows_menu = menu_result["rows"]
+                pooled_wape = menu_result["pooled_wape_fraction"]
+                pooled_text = (
+                    f"{pooled_wape:.4f}" if pooled_wape is not None else "NULL"
+                )
 
-                if actual_days == 0 or rows_jam == 0:
+                print(
+                    f"Selesai hitung prediksi tren menu: {rows_menu} baris disimpan "
+                    f"(WAPE gabungan {pooled_text})."
+                )
+
+                if (
+                    actual_days == 0
+                    or rows_jam == 0
+                    or rows_menu == 0
+                    or menu_result["insufficient_data"]
+                ):
                     status = "insufficient_data"
-                    note = (
-                        f"Belum ada event wa_click pada kanal target dalam {data_days} hari terakhir "
-                        f"(used_synthetic={use_synthetic})."
-                    )
                 else:
                     status = "success"
-                    note = (
-                        f"posting_time_stats: {rows_jam} baris dari {actual_days} hari data; "
-                        "menu_forecast belum diintegrasikan."
-                    )
+
+                note = (
+                    f"posting_time_stats: {rows_jam} baris dari {actual_days} hari data; "
+                    f"menu_forecast: {rows_menu} baris; WAPE gabungan {pooled_text}."
+                )
 
                 cur.execute(
                     """
