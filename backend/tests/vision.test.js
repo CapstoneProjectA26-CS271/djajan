@@ -12,7 +12,8 @@ const { app } = await import('../src/app.js');
 const { extractMenuFromImage, isVisionConfigured } = await import('../src/services/ai/visionPipeline.js');
 const { LlmError } = await import('../src/services/ai/llmError.js');
 const { signAccessToken } = await import('../src/services/authService.js');
-const { shrinkPhoto } = await import('../src/services/visionService.js');
+const { MAX_QUEUED_PHOTOS, shrinkPhoto } = await import('../src/services/visionService.js');
+const { ServiceUnavailableError } = await import('../src/utils/errors.js');
 
 const AUTH = `Bearer ${signAccessToken({ id: '3b1c2d4e-5f60-4718-9a0b-1c2d3e4f5a6b', email: 'owner@djajan.id' })}`;
 const DRAFT = {
@@ -58,6 +59,16 @@ describe('POST /api/admin/ai/vision/extract', () => {
     const sent = await sharp(image).metadata();
     expect(mimeType).toBe('image/jpeg');
     expect(sent).toMatchObject({ format: 'jpeg', width: 1600, height: 1000 });
+  });
+
+  it('starts the 30 second budget when the request arrives, before resizing', async () => {
+    const before = Date.now();
+    await extract(await photo(400, 300));
+    const after = Date.now();
+
+    const [{ deadline }] = vi.mocked(extractMenuFromImage).mock.calls[0];
+    expect(deadline).toBeGreaterThanOrEqual(before + 30000);
+    expect(deadline).toBeLessThanOrEqual(after + 30000);
   });
 
   it('returns 401 without a token', async () => {
@@ -123,6 +134,24 @@ describe('POST /api/admin/ai/vision/extract', () => {
 });
 
 describe('shrinkPhoto', () => {
+  const BUSY = 'AI Vision sedang sibuk. Coba lagi sebentar lagi.';
+
+  it(`answers 503 at once when ${MAX_QUEUED_PHOTOS} photos are already waiting`, async () => {
+    const image = await photo(50, 50);
+    const queued = Array.from({ length: MAX_QUEUED_PHOTOS }, () => shrinkPhoto(image));
+
+    await expect(shrinkPhoto(image)).rejects.toThrow(new ServiceUnavailableError(BUSY));
+    await Promise.all(queued);
+    await expect(shrinkPhoto(image)).resolves.toBeInstanceOf(Buffer);
+  });
+
+  it('answers 503 without resizing when the wait left too little time for Gemini', async () => {
+    const err = await shrinkPhoto(await photo(50, 50), Date.now() + 1000).catch((e) => e);
+
+    expect(err).toBeInstanceOf(ServiceUnavailableError);
+    expect(err.message).toBe(BUSY);
+  });
+
   it('turns the photo upright by its EXIF orientation', async () => {
     const sideways = await sharp(await photo(300, 100, 'jpeg')).withMetadata({ orientation: 6 }).toBuffer();
 

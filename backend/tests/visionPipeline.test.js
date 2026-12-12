@@ -112,6 +112,15 @@ describe('extractMenuFromImage', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
+    it('uses a deadline given by the caller', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(5000);
+      vi.mocked(fetch).mockResolvedValueOnce(geminiAnswer(GOOD));
+
+      await extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg', deadline: 12000 });
+
+      expect(vi.mocked(AbortSignal.timeout).mock.calls.map(([ms]) => ms)).toEqual([7000]);
+    });
+
     it('does not retry a timeout', async () => {
       vi.mocked(fetch).mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
 

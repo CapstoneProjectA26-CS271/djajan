@@ -87,16 +87,20 @@ async function callGeminiVision({ image, mimeType, messages, deadline }) {
  * with unusable JSON; the endpoint turns that into 503. Throws TypeError for a wrong image or MIME type (a bug in
  * the caller: the endpoint checks the file type first).
  *
- * @param {{ image: Buffer, mimeType: 'image/jpeg'|'image/png'|'image/webp' }} input
+ * @param {{ image: Buffer, mimeType: 'image/jpeg'|'image/png'|'image/webp', deadline?: number }} input
+ *   `deadline` (ms since epoch) lets the caller start the time budget earlier, e.g. before resizing.
  * @returns {Promise<{ items: { name: string, price: number|null, price_text: string|null, confidence: number,
  *   needs_review: boolean }[], warnings: string[] }>}
  */
-export async function extractMenuFromImage({ image, mimeType }) {
+export async function extractMenuFromImage({
+  image,
+  mimeType,
+  deadline = Date.now() + readAiConfig().geminiVisionTimeoutMs,
+}) {
   if (!Buffer.isBuffer(image) || image.length === 0) throw new TypeError('image harus Buffer berisi foto');
   if (image.length > MAX_IMAGE_BYTES) throw new TypeError('image terlalu besar untuk Gemini');
   if (!VISION_MIME_TYPES.includes(mimeType)) throw new TypeError(`mimeType harus ${VISION_MIME_TYPES.join(', ')}`);
 
-  const deadline = Date.now() + readAiConfig().geminiVisionTimeoutMs;
   const messages = [{ role: 'user', text: buildVisionUserPrompt() }];
   const firstRaw = await callGeminiVision({ image, mimeType, messages, deadline });
   try {

@@ -456,7 +456,8 @@ paths:
         Satu foto di field `image`; JPG, PNG, atau WEBP (dicek dari isi file); maksimal 10 MB dan 40 megapiksel.
         Foto diputar sesuai EXIF, diperkecil (sisi terpanjang ≤ 1600 px), dan dikirim ulang ke Gemini sebagai JPEG
         tanpa metadata (EXIF/GPS terbuang). Hasil hanya **draf** dan tidak disimpan. Batas AI bersama caption:
-        10 permintaan per admin per menit.
+        10 permintaan per admin per menit. Waktu tunggu maksimal 30 detik sejak request masuk
+        (`GEMINI_VISION_TIMEOUT_MS`); antrean resize maksimal 3 foto, penuh → 503 "sedang sibuk" (aman dicoba ulang).
       operationId: extractMenuFromPhoto
       requestBody:
         required: true
