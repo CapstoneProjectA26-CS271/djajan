@@ -1,0 +1,191 @@
+{
+  "ranAt": "2026-12-09T08:30:03.460Z",
+  "models": {
+    "gemini": "gemini-3.5-flash-lite",
+    "groq": "openai/gpt-oss-120b"
+  },
+  "rounds": {
+    "fallback": [
+      {
+        "setup": "tanpa Gemini",
+        "menu": "Classic Mac",
+        "channel": "instagram",
+        "note": null,
+        "provider": "groq",
+        "ms": 2405,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "groq",
+            "text": "Classic Mac cuma Rp15.000, creamy, cheesy, cocok buat ngopi santuy. Konco Njajan, buruan pesan, jangan sampai kehabisan! 😋🧀\nPesan lewat WhatsApp ya!\n#DJAJAN #macandcheese #surabayafood #njajanlahsebelumnjajanitu #foodie #cheese #santuy",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "groq",
+            "text": "Mau makan enak tanpa bikin dompet nangis? Classic Mac DJAJAN Rp15.000, saus keju creamy, macaroni pas di gigitan. Cocok buat cangkruk sore bareng teman. 😊🧀\nPesan lewat WhatsApp ya!\n#DJAJAN #macandcheese #surabaya #foodlover #cheesy #santuy",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "groq",
+            "text": "Kamu tim cheesy atau tim plain? Classic Mac DJAJAN cuma Rp15.000, pilih yang kamu suka! Tulis “cheesy” atau “plain” di komentar, nanti DJAJAN balas. 😎🧀\nPesan lewat WhatsApp ya!\n#DJAJAN #macandcheese #surabayafood #foodpoll #cheese #santuy",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      },
+      {
+        "setup": "tanpa Gemini",
+        "menu": "Signature Mac",
+        "channel": "whatsapp",
+        "note": null,
+        "provider": "groq",
+        "ms": 2235,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "groq",
+            "text": "Konco Njajan, cobain Signature Mac dengan chicken, keju creamy! 🎉 Hanya Rp25.000, puas tanpa ragu. Njajanlah sebelum njajan itu dilarang, gas dulu!",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "groq",
+            "text": "Mau makan enak tanpa bikin dompet nangis? 🤗 Signature Mac DJAJAN hadir dengan chicken gurih, saus keju creamy. Cuma Rp25.000, cocok buat santai sore. Yuk, cicip!",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "groq",
+            "text": "Kamu tim cheesy atau tim chicken? 🤔 Pilih dulu, terus order Signature Mac seharga Rp25.000. Share pilihanmu, konco! Njajanlah sebelum njajan itu dilarang.",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      },
+      {
+        "setup": "tanpa Gemini",
+        "menu": "Deluxe Mac",
+        "channel": "threads",
+        "note": null,
+        "provider": "groq",
+        "ms": 1494,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "groq",
+            "text": "Deluxe Mac lagi promo, lur! 🎉\nCuma Rp25.000 aja, biasanya Rp30.000. Creamy, gurih, ada chicken sama lettuce, cocok buat nyantai.\nPesan sekarang lewat WhatsApp! #DJAJAN #macandcheese #Surabaya",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "groq",
+            "text": "Kang Njajan, mau ngemil yang uenak tanpa bikin kantong lara? 😋\nDeluxe Mac, creamy + chicken + lettuce, pas buat santuy di sela-sela kuliah. Harga promo Rp25.000, normal Rp30.000.\nAyo pesan via WhatsApp! #DJAJAN #macandcheese #Surabaya",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "groq",
+            "text": "Tim cheese lovers atau tim chicken lovers, rek? 🍗🧀\nDeluxe Mac hadir Rp25.000 (normal Rp30.000). Pilih rasa favoritmu dan kasih vote!\nKlik link di bawah, langsung WhatsApp! #DJAJAN #macandcheese #Surabaya",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      },
+      {
+        "setup": "tanpa Gemini & Groq",
+        "menu": "Classic Mac",
+        "channel": "instagram",
+        "note": null,
+        "provider": "template",
+        "ms": 1,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "template",
+            "text": "Laper? Gas Classic Mac dari DJAJAN! 🧀 Creamy, gurih, bikin nagih, cukup Rp15.000 aja.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#DJAJAN #jajansurabaya #jajanmurah",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "template",
+            "text": "Pengen makan enak tapi dompet lagi tipis? 👀 Classic Mac dari DJAJAN jawabannya: creamy, gurih, bikin happy, cuma Rp15.000 💛\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#DJAJAN #jajansurabaya #jajanmurah",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "template",
+            "text": "Kamu tim cheesy atau tim gurih? 🧀 Dua-duanya ada di Classic Mac dari DJAJAN, cuma Rp15.000! Komen timmu ya!\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#DJAJAN #jajansurabaya #jajanmurah",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      },
+      {
+        "setup": "tanpa Gemini & Groq",
+        "menu": "Signature Mac",
+        "channel": "whatsapp",
+        "note": null,
+        "provider": "template",
+        "ms": 0,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "template",
+            "text": "Laper? Gas Signature Mac dari DJAJAN! 🧀 Creamy, gurih, bikin nagih, cukup Rp25.000 aja.\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "template",
+            "text": "Pengen makan enak tapi dompet lagi tipis? 👀 Signature Mac dari DJAJAN jawabannya: creamy, gurih, bikin happy, cuma Rp25.000 💛\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "template",
+            "text": "Kamu tim cheesy atau tim gurih? 🧀 Dua-duanya ada di Signature Mac dari DJAJAN, cuma Rp25.000! Komen timmu ya!\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      },
+      {
+        "setup": "tanpa Gemini & Groq",
+        "menu": "Deluxe Mac",
+        "channel": "threads",
+        "note": null,
+        "provider": "template",
+        "ms": 0,
+        "variants": [
+          {
+            "style": "promo",
+            "provider": "template",
+            "text": "Psst, Deluxe Mac lagi promo! 👀 Di DJAJAN sekarang cuma Rp25.000 (biasanya Rp30.000). Buruan sebelum kelewatan ✨\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#jajansurabaya",
+            "errors": []
+          },
+          {
+            "style": "soft_selling",
+            "provider": "template",
+            "text": "Pengen makan enak tapi dompet lagi tipis? 👀 Deluxe Mac dari DJAJAN jawabannya: creamy, gurih, bikin happy, sekarang cuma Rp25.000 (biasanya Rp30.000) 💛\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#jajansurabaya",
+            "errors": []
+          },
+          {
+            "style": "interaksi",
+            "provider": "template",
+            "text": "Kamu tim cheesy atau tim gurih? 🧀 Dua-duanya ada di Deluxe Mac dari DJAJAN, sekarang cuma Rp25.000 (biasanya Rp30.000)! Komen timmu ya!\n\nPesan lewat WhatsApp atau klik tautan di bawah ya, Konco Njajan!\n\n#jajansurabaya",
+            "errors": []
+          }
+        ],
+        "passed": true,
+        "providerOk": true
+      }
+    ]
+  }
+}

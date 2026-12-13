@@ -198,7 +198,7 @@ agar aturan lint seragam.
 |---|---|---|
 | FS-1 | Muhamad Nur Yanfa | Backend, auth, integrasi AI, event API, UTM, deploy & CI/CD |
 | FS-2 | Muhamad Irvan Alfiyansah | Katalog, panel admin, dashboard UI, kalkulator promo, form AI Vision |
-| AI-1 | Divana Pradhanika | Prompt caption & brand voice, rekomendasi promosi |
-| AI-2 | Salwa Rabbani Agrifanty | AI Vision, evaluasi kualitas AI, guardrail |
+| AI-1 | Divana Pradhanika | Prompt caption & brand voice, grounding data menu, guardrail AI, rekomendasi promosi |
+| AI-2 | Salwa Rabbani Agrifanty | AI Vision (ekstraksi menu dari foto), feedback caption few-shot, evaluasi kualitas AI & Vision |
 | DS-1 | Rahimah | Skema event, data sintetis, prediksi tren |
 | DS-2 | Sabiqul Himam | Dashboard analitik, waktu posting terbaik |

@@ -44,6 +44,7 @@ export function AdminLayout() {
         <div className="admin-nav-links">
           <NavLink className={navItem} to="/admin/dashboard">Dashboard</NavLink>
           <NavLink className={navItem} to={menuPath}>Kelola menu</NavLink>
+          <NavLink className={navItem} to="/admin/promo">Kalkulator promo</NavLink>
         </div>
         <button className="admin-logout" type="button" onClick={logout}>
           <LogOut size={17} strokeWidth={2.5} aria-hidden="true" /> Keluar
@@ -81,7 +82,7 @@ export function AdminLogin() {
     })
   }, { scope: loginRef, dependencies: [error] })
 
-  if (token) return <Navigate to={state?.from === '/admin/dashboard' ? state.from : menuPath} replace />
+  if (token) return <Navigate to={['/admin/dashboard', '/admin/promo'].includes(state?.from) ? state.from : menuPath} replace />
   async function login(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)

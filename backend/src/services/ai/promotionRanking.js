@@ -21,13 +21,13 @@ function changePercent(thisWeek, lastWeek) {
 }
 
 /**
- * Whether a menu's predicted clicks may be shown: the run is accurate enough and the menu itself is not marked
- * 'rank'. A trend without `display_mode` (older callers) follows the run alone.
+ * Whether a menu's predicted clicks may be shown: the run is accurate enough and the menu is explicitly marked
+ * 'number'. A missing or empty `display_mode` hides the number.
  */
 function showsPredictedNumber(run, trend) {
   if (!run || !trend || run.wape === null || run.wape === undefined) return false;
   if (Number(run.wape) > MAX_DISPLAY_WAPE) return false;
-  return trend.display_mode !== 'rank';
+  return trend.display_mode === 'number';
 }
 
 function buildReasons({ trend, clicks, showNumber }) {
@@ -36,7 +36,7 @@ function buildReasons({ trend, clicks, showNumber }) {
     reasons.push(
       showNumber
         ? `Prediksi tren naik (skor ${formatScore(trend.trend_score)}), perkiraan ` +
-            `${Math.round(trend.predicted_clicks)} klik WhatsApp di periode prediksi.`
+            `dilihat ${Math.round(trend.predicted_clicks)} kali di periode prediksi.`
         : `Prediksi tren naik (skor ${formatScore(trend.trend_score)}).`,
     );
   }
@@ -68,7 +68,7 @@ function buildNotes({ run, includeSynthetic, hasClicks, now }) {
   } else {
     if (run.used_synthetic) notes.push('Prediksi terakhir masih memakai data sintetis.');
     if (run.wape === null || run.wape === undefined || Number(run.wape) > MAX_DISPLAY_WAPE) {
-      notes.push('Akurasi prediksi belum cukup, jadi angka perkiraan klik disembunyikan; menu hanya diurutkan.');
+      notes.push('Akurasi prediksi belum cukup, jadi angka perkiraan disembunyikan; menu hanya diurutkan.');
     }
     const ageDays = run.finished_at ? (now - new Date(run.finished_at).getTime()) / DAY_MS : null;
     if (ageDays !== null && ageDays > STALE_FORECAST_DAYS) {
