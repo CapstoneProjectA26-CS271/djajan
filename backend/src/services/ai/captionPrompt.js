@@ -1,6 +1,6 @@
 // Caption prompt v1 (docs/AI_SPEC.md §1): system prompt, few-shot, grounding JSON, and retry message.
 // Owned by AI-1. The endpoint, validator, and fallback (FS-1, T16) call these builders.
-import { BRAND_PHRASES, OWNER_EXAMPLES, SUROBOYO_WORDS } from './captionExamples.js';
+import { BRAND_PHRASES, OWNER_EXAMPLES, PUBLISHED_EXAMPLES, SUROBOYO_WORDS } from './captionExamples.js';
 import { CAPTION_STYLES } from './captionRules.js';
 
 const STYLE_GUIDE = {
@@ -90,16 +90,20 @@ Tepat 3 varian, urut sesuai "styles" pada data. Gunakan "\\n" untuk baris baru d
 }
 
 /**
- * Few-shot block: the owner's examples plus up to 3 recently liked captions. Offer examples are only included
- * when the owner filled a promo price. Liked captions must have their prices masked first (e.g. "[harga]").
+ * Few-shot block: the owner's style guide, the owner's published captions for this channel, then up to 3 recently
+ * liked captions. Offer examples are only included when the owner filled a promo price. Liked captions must have
+ * their prices masked first (e.g. "[harga]"). Without a channel, every published caption is shown.
  */
-export function buildExamplesBlock({ promoActive = false, likedCaptions = [] } = {}) {
+export function buildExamplesBlock({ promoActive = false, likedCaptions = [], channel = null } = {}) {
+  const allowed = (example) => promoActive || !example.offer;
+  const published = PUBLISHED_EXAMPLES.filter((example) => !channel || example.channels.includes(channel));
   const examples = [
-    ...OWNER_EXAMPLES.filter((example) => promoActive || !example.offer),
+    ...OWNER_EXAMPLES.filter(allowed),
+    ...published.filter(allowed),
     ...likedCaptions.slice(0, MAX_LIKED_EXAMPLES).map(({ style, text }) => ({ style, text })),
   ];
   const rendered = examples.map((example, index) => `Contoh ${index + 1} (${example.style}):\n${example.text}`);
-  return `CONTOH GAYA BAHASA (tiru gayanya saja, jangan salin isi, menu, atau angkanya):\n\n${rendered.join('\n\n')}`;
+  return `CONTOH GAYA BAHASA (tiru gayanya saja, jangan salin isi, menu, atau angkanya; "[menu]" diganti nama menu dari data):\n\n${rendered.join('\n\n')}`;
 }
 
 /**
@@ -132,7 +136,11 @@ export function buildGrounding(menu, { channel, styles = CAPTION_STYLES, promoPr
 /** The user message: few-shot examples, then the grounding JSON. */
 export function buildUserPrompt(menu, options, likedCaptions = []) {
   const grounding = buildGrounding(menu, options);
-  const examples = buildExamplesBlock({ promoActive: grounding.penawaran_diizinkan, likedCaptions });
+  const examples = buildExamplesBlock({
+    promoActive: grounding.penawaran_diizinkan,
+    likedCaptions,
+    channel: options.channel,
+  });
   return `${examples}
 
 DATA MENU (JSON):
