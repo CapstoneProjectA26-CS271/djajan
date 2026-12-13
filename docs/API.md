@@ -335,8 +335,9 @@ nilai default input workflow. Respons 202:
 - `wa_clicks_change_percent` = `null` bila `wa_clicks_last_week` < 5 (termasuk 0), karena persen dari angka kecil
   menyesatkan; angka absolut tetap dikirim dan `reasons` juga tanpa persen.
 - `posting_times` = jam rekomendasi dari run `posting-time` terakhir, urut klik terbanyak.
-- `caption_request` untuk tombol "Buat caption": kirim `menu_id` ke `POST /api/admin/ai/captions`. `trend_hint` menyusul
-  di PR terpisah.
+- `caption_request` untuk tombol "Buat caption": tombol membuka Studio Caption dengan menu `menu_id` sudah terpilih.
+  `caption_request` bukan body siap kirim, karena `POST /api/admin/ai/captions` juga mewajibkan `channel`. Frontend
+  mengirim `menu_id` dan `channel` setelah owner memilih kanal. `trend_hint` menyusul di PR terpisah.
 - `notes` = kalimat siap tampil (data sintetis, angka disembunyikan, prediksi lama, belum ada klik).
 - Belum ada run sukses atau tidak ada menu yang naik → tetap 200 (`run: null` dan/atau `recommendations: []`) dengan
   `notes`. 400 bila `include_synthetic` bukan `true`/`false`. Respons tidak pernah memuat `cost_price`.

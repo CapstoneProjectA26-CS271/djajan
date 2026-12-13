@@ -787,6 +787,7 @@ paths:
                                 reasons: { type: array, items: { type: string } }
                                 caption_request:
                                   type: object
+                                  description: Memilih menu di Studio Caption. Bukan body siap kirim; POST /api/admin/ai/captions juga butuh channel.
                                   required: [menu_id]
                                   properties:
                                     menu_id: { type: string, format: uuid }
