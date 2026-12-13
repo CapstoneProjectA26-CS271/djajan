@@ -59,8 +59,9 @@ export function shrinkPhoto(buffer, deadline = Infinity) {
 }
 
 /**
- * Reads menu names and prices from a photo. One time budget (GEMINI_VISION_TIMEOUT_MS) runs from the request's
- * arrival and covers the resize queue, Gemini, and its retry. Gemini missing, down, or twice unusable → 503.
+ * Reads menu names and prices from a photo. One time budget (GEMINI_VISION_TIMEOUT_MS) starts once the upload is
+ * received and covers the resize queue, Gemini, and its retry; upload time depends on the owner's network, so it is
+ * not counted. Gemini missing, down, or twice unusable → 503.
  */
 export async function extractMenuDraft(buffer) {
   if (!isVisionConfigured()) throw new ServiceUnavailableError(UNAVAILABLE);

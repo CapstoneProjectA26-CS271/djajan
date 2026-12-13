@@ -166,11 +166,12 @@ bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 - `price` integer rupiah atau `null` (tidak terbaca); `price_text` = harga persis seperti di foto.
   `needs_review = true` bila `confidence < 0.6`, `price` `null`, atau harga diasumsikan (mis. `25` dibaca `25000`).
   Maksimal 50 item dan 10 warning.
-- Waktu tunggu: maksimal **30 detik** total sejak request masuk, mencakup antrean resize, Gemini, dan 1x percobaan
-  ulang bila balasan Gemini bukan JSON (`GEMINI_VISION_TIMEOUT_MS`, default 30000). Timeout tidak dicoba ulang → 503.
-  Biasanya 2–3 detik.
-- Foto diperkecil satu per satu; antrean maksimal 3 foto. Antrean penuh, atau sisa waktu < 5 detik saat giliran
-  resize tiba → 503 "AI Vision sedang sibuk. Coba lagi sebentar lagi." (aman dicoba ulang).
+- Waktu proses: maksimal **30 detik** sejak foto selesai diunggah ke backend, mencakup antrean resize, Gemini, dan
+  1x percobaan ulang bila balasan Gemini bukan JSON (`GEMINI_VISION_TIMEOUT_MS`, default 30000). Timeout tidak dicoba
+  ulang → 503. Biasanya 2–3 detik. Waktu unggah foto bergantung jaringan pengguna dan **tidak** termasuk, jadi batas
+  tunggu di frontend = 30 detik + waktu unggah.
+- Foto diperkecil satu per satu; antrean maksimal 3 foto. Antrean penuh saat foto masuk, atau sisa waktu < 5 detik
+  saat giliran resize tiba → 503 "AI Vision sedang sibuk. Coba lagi sebentar lagi." (aman dicoba ulang).
 - 400: tanpa foto, bukan JPG/PNG/WEBP, atau foto rusak. 413: lebih dari 10 MB atau 40 megapiksel.
   429: batas AI bersama caption (10 per admin per menit). 503: Gemini belum dikonfigurasi, mati, timeout, atau dua
   kali membalas format salah ("AI Vision sedang tidak bisa dipakai. Isi menu secara manual."), atau antrean
