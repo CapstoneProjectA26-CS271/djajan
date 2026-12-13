@@ -721,6 +721,95 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
+  /api/admin/recommendations:
+    get:
+      tags: [admin-analytics]
+      summary: Menu yang disarankan dipromosikan
+      description: |
+        Maksimal 3 menu, dipilih deterministik dari prediksi tren (run sukses terakhir) dan klik WhatsApp per menu,
+        tanpa LLM. `predicted_views` = perkiraan dilihat (menu_view) 7 hari, hanya terisi bila WAPE run ≤ 0.25 dan
+        menu ber-display_mode number. Klik WA per hari Asia/Jakarta: 7 hari penuh sampai kemarin vs 7 hari sebelumnya.
+        `wa_clicks_change_percent` null bila minggu sebelumnya < 5 klik. Belum ada run → `run: null` (200).
+        Definisi lengkap di docs/API.md.
+      operationId: getRecommendations
+      parameters:
+        - name: include_synthetic
+          in: query
+          description: Ikut hitung klik WA sintetis (default false)
+          schema: { type: string, enum: ['true', 'false'], default: 'false' }
+      responses:
+        '200':
+          description: Rekomendasi promosi
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [run, recommendations, posting_times, notes]
+                        properties:
+                          run:
+                            oneOf:
+                              - type: 'null'
+                              - type: object
+                                required: [run_id, finished_at, wape, used_synthetic]
+                                properties:
+                                  run_id: { type: string, format: uuid }
+                                  finished_at: { type: [string, 'null'], format: date-time }
+                                  wape: { type: [number, 'null'] }
+                                  used_synthetic: { type: boolean }
+                          recommendations:
+                            type: array
+                            maxItems: 3
+                            items:
+                              type: object
+                              required: [menu, trend_score, display_mode, predicted_views, wa_clicks_this_week,
+                                wa_clicks_last_week, wa_clicks_change_percent, reasons, caption_request]
+                              properties:
+                                menu:
+                                  type: object
+                                  required: [id, slug, name, price, image_url]
+                                  properties:
+                                    id: { type: string, format: uuid }
+                                    slug: { type: string }
+                                    name: { type: string }
+                                    price: { type: integer, description: Rupiah }
+                                    image_url: { type: [string, 'null'] }
+                                trend_score: { type: [number, 'null'] }
+                                display_mode: { type: string, enum: [number, rank] }
+                                predicted_views: { type: [integer, 'null'], description: Perkiraan dilihat; null bila rank }
+                                wa_clicks_this_week: { type: integer }
+                                wa_clicks_last_week: { type: integer }
+                                wa_clicks_change_percent: { type: [integer, 'null'], description: null bila minggu lalu < 5 klik }
+                                reasons: { type: array, items: { type: string } }
+                                caption_request:
+                                  type: object
+                                  description: Memilih menu di Studio Caption. Bukan body siap kirim; POST /api/admin/ai/captions juga butuh channel.
+                                  required: [menu_id]
+                                  properties:
+                                    menu_id: { type: string, format: uuid }
+                          posting_times:
+                            type: array
+                            items:
+                              type: object
+                              required: [channel, hours]
+                              properties:
+                                channel: { type: string }
+                                hours:
+                                  type: array
+                                  items:
+                                    type: object
+                                    required: [hour, clicks]
+                                    properties:
+                                      hour: { type: integer, minimum: 0, maximum: 23 }
+                                      clicks: { type: integer }
+                          notes: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     bearerAuth:

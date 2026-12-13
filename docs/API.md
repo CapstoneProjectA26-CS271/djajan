@@ -187,7 +187,7 @@ bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 | GET | `/api/admin/analytics/summary` | sesi, klik WA, rasio, tren harian, kanal, menu, varian caption (satu request untuk Dashboard) |
 | GET | `/api/admin/analytics/forecast` | menu terurut naik daun dari run prediksi terakhir; angka hanya bila cukup akurat (detail di bawah) |
 | GET | `/api/admin/analytics/posting-time` | klik WA per jam & jam rekomendasi per kanal (`?channel=` opsional) |
-| GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
+| GET | `/api/admin/recommendations` | maks. 3 menu yang disarankan dipromosikan + alasan, jam posting, catatan (detail di bawah) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
 | GET | `/api/admin/forecast/runs?limit=5` | status run terakhir |
 
@@ -297,3 +297,47 @@ nilai default input workflow. Respons 202:
 - 503 `"Pembaruan prediksi belum diaktifkan."` bila `GITHUB_DISPATCH_TOKEN` kosong. Di production token ini sengaja
   dikosongkan selama workflow masih menulis ke database dev.
 - 503 `"Gagal meminta pembaruan prediksi. Coba lagi nanti."` bila GitHub menolak atau tidak bisa dihubungi (batas 10 detik).
+
+`GET /api/admin/recommendations?include_synthetic=false` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "run": { "run_id": "uuid", "finished_at": "2026-12-11T09:00:00.000Z", "wape": 0.17, "used_synthetic": true },
+    "recommendations": [
+      {
+        "menu": { "id": "uuid", "slug": "signature-mac", "name": "Signature Mac", "price": 25000, "image_url": null },
+        "trend_score": 0.42, "display_mode": "number", "predicted_views": 19,
+        "wa_clicks_this_week": 8, "wa_clicks_last_week": 5, "wa_clicks_change_percent": 60,
+        "reasons": [
+          "Prediksi tren naik (skor +0,42), perkiraan dilihat 19 kali di periode prediksi.",
+          "Klik WhatsApp 7 hari terakhir 8, naik dari 5 pada 7 hari sebelumnya (+60%)."
+        ],
+        "caption_request": { "menu_id": "uuid" }
+      }
+    ],
+    "posting_times": [{ "channel": "instagram", "hours": [{ "hour": 19, "clicks": 12 }, { "hour": 12, "clicks": 9 }] }],
+    "notes": ["Prediksi terakhir masih memakai data sintetis."]
+  }
+}
+```
+- Pemilihan menu deterministik di backend (`docs/AI_SPEC.md` §3), tanpa LLM: kandidat = menu tersedia dengan
+  `trend_score` > 0 atau klik WA naik dari minggu sebelumnya. Urut `trend_score`, lalu kenaikan klik, lalu klik minggu
+  ini, lalu nama. Maksimal 3 menu.
+- `run` = run prediksi menu yang sama dengan `analytics/forecast` (`null` bila belum ada run sukses). `used_synthetic`
+  true → dashboard wajib memberi label data sintetis.
+- `predicted_views` = perkiraan **dilihat** (`menu_view`) 7 hari, bukan klik WhatsApp; tampilkan sebagai
+  "perkiraan dilihat". Hanya terisi bila `run.wape` ≤ 0.25 **dan** menu ber-`display_mode` `"number"`; selain itu
+  `null` dan `display_mode: "rank"`.
+- Klik WA dihitung per hari kalender Asia/Jakarta: `wa_clicks_this_week` = 7 hari penuh terakhir sampai kemarin,
+  `wa_clicks_last_week` = 7 hari sebelumnya. Hari berjalan tidak dihitung. `include_synthetic` (default `false`) hanya
+  berlaku untuk klik WA.
+- `wa_clicks_change_percent` = `null` bila `wa_clicks_last_week` < 5 (termasuk 0), karena persen dari angka kecil
+  menyesatkan; angka absolut tetap dikirim dan `reasons` juga tanpa persen.
+- `posting_times` = jam rekomendasi dari run `posting-time` terakhir, urut klik terbanyak.
+- `caption_request` untuk tombol "Buat caption": tombol membuka Studio Caption dengan menu `menu_id` sudah terpilih.
+  `caption_request` bukan body siap kirim, karena `POST /api/admin/ai/captions` juga mewajibkan `channel`. Frontend
+  mengirim `menu_id` dan `channel` setelah owner memilih kanal. `trend_hint` menyusul di PR terpisah.
+- `notes` = kalimat siap tampil (data sintetis, angka disembunyikan, prediksi lama, belum ada klik).
+- Belum ada run sukses atau tidak ada menu yang naik → tetap 200 (`run: null` dan/atau `recommendations: []`) dengan
+  `notes`. 400 bila `include_synthetic` bukan `true`/`false`. Respons tidak pernah memuat `cost_price`.

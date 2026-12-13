@@ -10,6 +10,7 @@ import { adminUploadRouter } from './routes/adminUploads.js';
 import { adminAiRouter } from './routes/adminAi.js';
 import { adminAnalyticsRouter } from './routes/adminAnalytics.js';
 import { adminForecastRouter } from './routes/adminForecast.js';
+import { adminRecommendationRouter } from './routes/adminRecommendations.js';
 import { eventRouter } from './routes/events.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -42,6 +43,7 @@ app.use('/api/admin/uploads', adminUploadRouter);
 app.use('/api/admin/ai', adminAiRouter);
 app.use('/api/admin/analytics', adminAnalyticsRouter);
 app.use('/api/admin/forecast', adminForecastRouter);
+app.use('/api/admin/recommendations', adminRecommendationRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

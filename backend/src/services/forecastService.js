@@ -7,7 +7,7 @@ import {
 import { env } from '../config/env.js';
 import { ServiceUnavailableError } from '../utils/errors.js';
 
-const HORIZON_DAYS = 7;
+export const HORIZON_DAYS = 7;
 // docs/AI_SPEC.md, "Prediksi": above this run WAPE (or without one) every menu shows as rank only.
 const WAPE_LIMIT = 0.25;
 

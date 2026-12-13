@@ -8,6 +8,8 @@ const STALE_FORECAST_DAYS = 3;
 // docs/AI_SPEC.md "Prediksi": above this run WAPE (or without one) no predicted number is shown, only the ranking.
 const MAX_DISPLAY_WAPE = 0.25;
 const DAY_MS = 86_400_000;
+// Below this many clicks in the week before, a percentage is noise (1 to 3 clicks reads as "+200%"): counts only.
+const MIN_CLICKS_FOR_PERCENT = 5;
 
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
@@ -16,7 +18,7 @@ function formatScore(score) {
 }
 
 function changePercent(thisWeek, lastWeek) {
-  if (lastWeek === 0) return null;
+  if (lastWeek < MIN_CLICKS_FOR_PERCENT) return null;
   return Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
 }
 
