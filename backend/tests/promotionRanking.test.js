@@ -50,6 +50,20 @@ describe('rankPromotions', () => {
     expect(recommendations[2].wa_clicks_change_percent).toBeNull();
   });
 
+  it('gives no percentage when the week before had fewer than 5 clicks, but keeps the counts', () => {
+    const waClicks = [
+      { menu_id: 'm-classic', this_week: 3, last_week: 1 },
+      { menu_id: 'm-royale', this_week: 8, last_week: 5 },
+    ];
+    const { recommendations } = rankPromotions({ ...INPUT, trends: [], waClicks });
+    const byId = Object.fromEntries(recommendations.map((r) => [r.menu.id, r]));
+
+    expect(byId['m-classic']).toMatchObject({ wa_clicks_this_week: 3, wa_clicks_last_week: 1, wa_clicks_change_percent: null });
+    expect(byId['m-classic'].reasons).toEqual(['Klik WhatsApp 7 hari terakhir 3, naik dari 1 pada 7 hari sebelumnya.']);
+    expect(byId['m-royale']).toMatchObject({ wa_clicks_change_percent: 60 });
+    expect(byId['m-royale'].reasons).toEqual(['Klik WhatsApp 7 hari terakhir 8, naik dari 5 pada 7 hari sebelumnya (+60%).']);
+  });
+
   it('leaves out falling menus and returns forecast info and posting hours', () => {
     const result = rankPromotions(INPUT);
 

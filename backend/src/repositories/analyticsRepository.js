@@ -136,3 +136,25 @@ export async function readSummarySnapshot(range) {
     client.release();
   }
 }
+
+/**
+ * WhatsApp clicks per menu in the 7 full Asia/Jakarta days before `today` (YYYY-MM-DD) and in the 7 days before
+ * those. The running day is left out, so a half-finished day never reads as a drop. Menus without clicks are absent.
+ */
+export async function listMenuWaClickWeeks({ today, includeSynthetic }) {
+  const { rows } = await pool.query(
+    `SELECT e.menu_id,
+            count(*) FILTER (WHERE e.created_at >= (($1::date - 7)::timestamp AT TIME ZONE 'Asia/Jakarta'))::int
+              AS this_week,
+            count(*) FILTER (WHERE e.created_at < (($1::date - 7)::timestamp AT TIME ZONE 'Asia/Jakarta'))::int
+              AS last_week
+     FROM events e
+     WHERE e.event_type = 'wa_click' AND e.menu_id IS NOT NULL
+       AND e.created_at >= (($1::date - 14)::timestamp AT TIME ZONE 'Asia/Jakarta')
+       AND e.created_at < ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+       AND ($2::boolean OR NOT e.is_synthetic)
+     GROUP BY e.menu_id`,
+    [today, includeSynthetic],
+  );
+  return rows;
+}

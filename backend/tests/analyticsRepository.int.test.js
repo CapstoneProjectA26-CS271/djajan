@@ -7,7 +7,7 @@ import pg from 'pg';
 const ownerUrl = process.env.INTEGRATION_DATABASE_URL;
 if (ownerUrl) vi.stubEnv('DATABASE_URL', ownerUrl);
 
-const { readSummarySnapshot } = await import('../src/repositories/analyticsRepository.js');
+const { listMenuWaClickWeeks, readSummarySnapshot } = await import('../src/repositories/analyticsRepository.js');
 const { pool } = await import('../src/db/pool.js');
 
 const SESSION_PREFIX = 'int-analytics-';
@@ -63,6 +63,16 @@ describe.skipIf(!ownerUrl)('analytics repository (Asia/Jakarta days, first-touch
     await insertCaption(newestGroup, 'b', '2031-04-01T12:00:00Z');
     await insertEvent('v1', 'page_view', '2031-04-01T13:00:00Z', { source: 'instagram', content: '0affffff-a' });
     await insertEvent('v1', 'wa_click', '2031-04-01T13:01:00Z', { menu: menuId, source: 'instagram', content: '0affffff-a' });
+
+    // May, "today" = 15 May (Jakarta): this week = 8-14 May, last week = 1-7 May, 15 May itself is not counted.
+    await insertEvent('w0', 'wa_click', '2031-04-30T16:59:59Z', { menu: menuId }); // 30 Apr 23:59, too early
+    await insertEvent('w1', 'wa_click', '2031-04-30T17:00:00Z', { menu: menuId }); // 1 May 00:00, last week
+    await insertEvent('w2', 'wa_click', '2031-05-07T16:59:59Z', { menu: menuId }); // 7 May 23:59, last week
+    await insertEvent('w3', 'wa_click', '2031-05-07T17:00:00Z', { menu: menuId }); // 8 May 00:00, this week
+    await insertEvent('w4', 'wa_click', '2031-05-14T16:59:59Z', { menu: menuId }); // 14 May 23:59, this week
+    await insertEvent('w5', 'wa_click', '2031-05-14T17:00:00Z', { menu: menuId }); // 15 May 00:00, today
+    await insertEvent('w6', 'wa_click', '2031-05-10T03:00:00Z', { menu: menuId, synthetic: true });
+    await insertEvent('w7', 'menu_view', '2031-05-10T03:00:00Z', { menu: menuId });
   });
 
   afterAll(async () => {
@@ -120,5 +130,13 @@ describe.skipIf(!ownerUrl)('analytics repository (Asia/Jakarta days, first-touch
       expect.objectContaining({ group_id: newestGroup, variant: 'b', sessions: 0, wa_clicks: 0 }),
     ]);
     expect((await readSummarySnapshot(MARCH)).variants).toEqual([]);
+  });
+
+  it('counts WhatsApp clicks per menu in the 7 full Jakarta days before today and the 7 before, without today', async () => {
+    const weeks = async (includeSynthetic) =>
+      (await listMenuWaClickWeeks({ today: '2031-05-15', includeSynthetic })).find((row) => row.menu_id === menuId);
+
+    expect(await weeks(false)).toEqual({ menu_id: menuId, this_week: 2, last_week: 2 });
+    expect(await weeks(true)).toEqual({ menu_id: menuId, this_week: 3, last_week: 2 });
   });
 });
