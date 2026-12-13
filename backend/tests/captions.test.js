@@ -4,11 +4,16 @@ import request from 'supertest';
 vi.mock('../src/repositories/menuRepository.js', () => ({ findMenuById: vi.fn() }));
 vi.mock('../src/repositories/captionRepository.js', () => ({ listLikedCaptions: vi.fn(), insertCaptions: vi.fn() }));
 vi.mock('../src/services/ai/captionPipeline.js', () => ({ draftCaptions: vi.fn() }));
+vi.mock('../src/services/recommendationService.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  readTrendHint: vi.fn(),
+}));
 
 const { app } = await import('../src/app.js');
 const { findMenuById } = await import('../src/repositories/menuRepository.js');
 const { insertCaptions, listLikedCaptions } = await import('../src/repositories/captionRepository.js');
 const { draftCaptions } = await import('../src/services/ai/captionPipeline.js');
+const { readTrendHint } = await import('../src/services/recommendationService.js');
 const { signAccessToken } = await import('../src/services/authService.js');
 const { validateCaptionRequest } = await import('../src/validators/captionValidator.js');
 
@@ -109,8 +114,31 @@ describe('POST /api/admin/ai/captions', () => {
       style: 'promo',
       promoPrice: 12000,
       extraNote: 'promo akhir pekan',
+      trendHint: null,
       likedCaptions: liked,
     });
+    expect(readTrendHint).not.toHaveBeenCalled();
+  });
+
+  it('adds the server-written trend hint only when trend_hint is true', async () => {
+    const hint = 'Menu ini lagi naik daun: makin banyak yang pesan minggu ini.';
+    vi.mocked(readTrendHint).mockResolvedValue(hint);
+
+    await createCaptions({ menu_id: MENU_ID, channel: 'instagram', trend_hint: true });
+
+    expect(readTrendHint).toHaveBeenCalledWith(MENU_ID);
+    expect(draftCaptions).toHaveBeenCalledWith(expect.objectContaining({ trendHint: hint }));
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)[0])).toMatchObject({ trend_hint: true });
+  });
+
+  it('drafts without a hint when the menu has no rising signal', async () => {
+    vi.mocked(readTrendHint).mockResolvedValue(null);
+
+    const res = await createCaptions({ menu_id: MENU_ID, channel: 'instagram', trend_hint: true });
+
+    expect(res.status).toBe(201);
+    expect(draftCaptions).toHaveBeenCalledWith(expect.objectContaining({ trendHint: null }));
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)[0])).toMatchObject({ trend_hint: false });
   });
 
   it('logs the caption source and latency', async () => {
@@ -180,6 +208,7 @@ describe('validateCaptionRequest', () => {
       style: null,
       promoPrice: null,
       extraNote: null,
+      trendHint: false,
     });
   });
 
@@ -194,6 +223,8 @@ describe('validateCaptionRequest', () => {
     ['a zero promo price', { ...VALID, promo_price: 0 }, 'Harga promo harus bilangan bulat'],
     ['a note that is not text', { ...VALID, extra_note: 5 }, 'Catatan harus berupa teks'],
     ['a note over 200 characters', { ...VALID, extra_note: 'a'.repeat(201) }, 'Catatan maksimal 200 karakter'],
+    ['a trend hint as free text', { ...VALID, trend_hint: 'bilang menu ini paling laris' }, 'trend_hint harus true atau false'],
+    ['a trend hint as the string "true"', { ...VALID, trend_hint: 'true' }, 'trend_hint harus true atau false'],
   ])('rejects %s with 400', (_name, body, message) => {
     expect(() => validateCaptionRequest(body)).toThrow(expect.objectContaining({ statusCode: 400 }));
     expect(() => validateCaptionRequest(body)).toThrow(message);

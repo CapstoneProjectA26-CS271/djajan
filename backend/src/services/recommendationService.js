@@ -6,7 +6,7 @@ import {
   listPostingTimeStats,
 } from '../repositories/forecastRepository.js';
 import { listAvailableMenus } from '../repositories/menuRepository.js';
-import { rankPromotions } from './ai/promotionRanking.js';
+import { rankPromotions, trendHintFor } from './ai/promotionRanking.js';
 import { HORIZON_DAYS } from './forecastService.js';
 
 // en-CA formats as YYYY-MM-DD.
@@ -52,12 +52,33 @@ export async function getRecommendations({ includeSynthetic }) {
 
   return {
     run: ranking.forecast,
-    recommendations: ranking.recommendations.map(({ predicted_clicks, caption_request, ...recommendation }) => ({
+    recommendations: ranking.recommendations.map(({ predicted_clicks, ...recommendation }) => ({
       ...recommendation,
       predicted_views: predicted_clicks,
-      caption_request: { menu_id: caption_request.menu_id },
     })),
     posting_times: ranking.posting_times,
     notes: ranking.notes,
   };
+}
+
+/**
+ * The number-free hint for a caption about this menu (docs/AI_SPEC.md §3), or null without a rising signal. The text
+ * comes from trendHintFor, never from the client. Captions are public, so only real data may back the claim: a
+ * forecast run on synthetic data is ignored and synthetic clicks are not counted.
+ */
+export async function readTrendHint(menuId) {
+  const [run, weeks] = await Promise.all([
+    findLatestMenuForecastRun(),
+    listMenuWaClickWeeks({ today: jakartaDate.format(Date.now()), includeSynthetic: false }),
+  ]);
+  const trend =
+    run && !run.used_synthetic
+      ? (await listMenuForecast(run.run_id, HORIZON_DAYS)).find((row) => row.menu_id === menuId)
+      : null;
+  const clicks = weeks.find((row) => row.menu_id === menuId);
+  return trendHintFor({
+    trendScore: trend?.trend_score ?? null,
+    thisWeek: clicks?.this_week ?? 0,
+    lastWeek: clicks?.last_week ?? 0,
+  });
 }

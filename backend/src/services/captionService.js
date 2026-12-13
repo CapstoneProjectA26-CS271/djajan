@@ -4,6 +4,7 @@ import { insertCaptions, listLikedCaptions } from '../repositories/captionReposi
 import { findMenuById } from '../repositories/menuRepository.js';
 import { draftCaptions } from './ai/captionPipeline.js';
 import { formatRupiah } from './ai/captionPrompt.js';
+import { readTrendHint } from './recommendationService.js';
 import { ClientError } from '../utils/errors.js';
 
 const MAX_LIKED_EXAMPLES = 3;
@@ -20,16 +21,19 @@ function buildUtmUrl(slug, channel, utmContent) {
 }
 
 /** POST /api/admin/ai/captions: drafts three variants, stores them with their UTM links, and returns them. */
-export async function createCaptions({ menuId, channel, style, promoPrice, extraNote }) {
+export async function createCaptions({ menuId, channel, style, promoPrice, extraNote, trendHint: wantsTrendHint = false }) {
   const menu = await findMenuById(menuId);
   if (!menu) throw new ClientError('Menu tidak ditemukan', 404);
   if (promoPrice !== null && promoPrice >= menu.price) {
     throw new ClientError(`Harga promo harus lebih kecil dari harga normal ${formatRupiah(menu.price)}`, 400);
   }
 
-  const likedCaptions = await listLikedCaptions(channel, MAX_LIKED_EXAMPLES);
+  const [likedCaptions, trendHint] = await Promise.all([
+    listLikedCaptions(channel, MAX_LIKED_EXAMPLES),
+    wantsTrendHint ? readTrendHint(menuId) : null,
+  ]);
   const startedAt = Date.now();
-  const drafted = await draftCaptions({ menu, channel, style, promoPrice, extraNote, likedCaptions });
+  const drafted = await draftCaptions({ menu, channel, style, promoPrice, extraNote, trendHint, likedCaptions });
   const latencyMs = Date.now() - startedAt;
 
   const groupId = randomUUID();
@@ -58,6 +62,7 @@ export async function createCaptions({ menuId, channel, style, promoPrice, extra
       group_id: groupId,
       menu_id: menuId,
       channel,
+      trend_hint: trendHint !== null,
       provider: drafted.provider,
       variant_providers: drafted.variants.map((variant) => variant.provider),
       latency_ms: latencyMs,

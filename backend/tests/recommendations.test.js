@@ -21,6 +21,7 @@ const forecastRepository = await import('../src/repositories/forecastRepository.
 const { listMenuWaClickWeeks } = await import('../src/repositories/analyticsRepository.js');
 const { listAvailableMenus } = await import('../src/repositories/menuRepository.js');
 const { signAccessToken } = await import('../src/services/authService.js');
+const { readTrendHint } = await import('../src/services/recommendationService.js');
 
 const AUTH = `Bearer ${signAccessToken({ id: '7d0f3c1e-1b2a-4c3d-8e9f-0a1b2c3d4e5f', email: 'owner@djajan.id' })}`;
 const PATH = '/api/admin/recommendations';
@@ -96,7 +97,7 @@ describe('GET /api/admin/recommendations', () => {
     expect(top).toMatchObject({ trend_score: 0.42, display_mode: 'number', predicted_views: 19 });
     expect(top).not.toHaveProperty('predicted_clicks');
     expect(top.reasons[0]).toBe('Prediksi tren naik (skor +0,42), perkiraan dilihat 19 kali di periode prediksi.');
-    expect(top.caption_request).toEqual({ menu_id: CLASSIC });
+    expect(top.caption_request).toEqual({ menu_id: CLASSIC, trend_hint: true });
   });
 
   it.each([
@@ -178,5 +179,31 @@ describe('GET /api/admin/recommendations', () => {
       { channel: 'instagram', hours: [{ hour: 19, clicks: 9 }, { hour: 12, clicks: 5 }] },
       { channel: 'threads', hours: [{ hour: 20, clicks: 7 }] },
     ]);
+  });
+});
+
+describe('readTrendHint', () => {
+  it('uses a real forecast and real clicks for the hint', async () => {
+    vi.mocked(forecastRepository.findLatestMenuForecastRun).mockResolvedValue(forecastRun(0.17, false));
+    vi.mocked(forecastRepository.listMenuForecast).mockResolvedValue([forecastRow(CLASSIC, true)]);
+    vi.mocked(listMenuWaClickWeeks).mockResolvedValue([{ menu_id: CLASSIC, this_week: 8, last_week: 5 }]);
+
+    const hint = await readTrendHint(CLASSIC);
+
+    expect(hint).toBe('Menu ini lagi naik daun: makin banyak yang pesan minggu ini dan diprediksi terus naik.');
+    expect(listMenuWaClickWeeks).toHaveBeenCalledWith({ today: '2026-12-14', includeSynthetic: false });
+  });
+
+  it('ignores a forecast made from synthetic data, because the caption is public', async () => {
+    vi.mocked(forecastRepository.findLatestMenuForecastRun).mockResolvedValue(forecastRun(0.17, true));
+
+    expect(await readTrendHint(CLASSIC)).toBeNull();
+    expect(forecastRepository.listMenuForecast).not.toHaveBeenCalled();
+  });
+
+  it('gives no hint for a menu without a rising signal', async () => {
+    vi.mocked(listMenuWaClickWeeks).mockResolvedValue([{ menu_id: ROYALE, this_week: 8, last_week: 5 }]);
+
+    expect(await readTrendHint(CLASSIC)).toBeNull();
   });
 });
