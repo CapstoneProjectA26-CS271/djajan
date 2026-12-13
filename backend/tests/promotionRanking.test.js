@@ -10,9 +10,9 @@ const INPUT = {
   menus: [menu('m-classic', 'Classic Mac'), menu('m-royale', 'Royale Mac'), menu('m-dimsum', 'Dimsum Mentai', 25000), menu('m-teh', 'Es Teh', 5000)],
   run: RUN,
   trends: [
-    { menu_id: 'm-classic', trend_score: 0.15, predicted_clicks: 20.4 },
-    { menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6 },
-    { menu_id: 'm-teh', trend_score: -0.3, predicted_clicks: 4 },
+    { menu_id: 'm-classic', trend_score: 0.15, predicted_clicks: 20.4, display_mode: 'number' },
+    { menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6, display_mode: 'number' },
+    { menu_id: 'm-teh', trend_score: -0.3, predicted_clicks: 4, display_mode: 'number' },
   ],
   waClicks: [
     { menu_id: 'm-classic', this_week: 18, last_week: 12 },
@@ -93,6 +93,43 @@ describe('rankPromotions', () => {
       'Prediksi terakhir masih memakai data sintetis.',
       'Prediksi terakhir sudah 5 hari; jalankan ulang agar lebih akurat.',
     ]);
+  });
+});
+
+describe('rankPromotions: predicted numbers (docs/AI_SPEC.md "Prediksi")', () => {
+  it.each([
+    ['a run WAPE above 0.25', { run: { ...RUN, wape: '0.3100' } }],
+    ['a run without WAPE', { run: { ...RUN, wape: null } }],
+    ['a menu in rank mode', { trends: [{ menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6, display_mode: 'rank' }] }],
+  ])('hides the predicted clicks for %s', (_, override) => {
+    const [top] = rankPromotions({ ...INPUT, ...override }).recommendations;
+
+    expect(top.menu.id).toBe('m-dimsum');
+    expect(top).toMatchObject({ predicted_clicks: null, display_mode: 'rank' });
+    expect(top.reasons[0]).toBe('Prediksi tren naik (skor +0,42).');
+  });
+
+  it('hides the predicted clicks when display_mode is missing or empty', () => {
+    for (const extra of [{}, { display_mode: undefined }, { display_mode: '' }]) {
+      const trends = [{ menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6, ...extra }];
+      const [top] = rankPromotions({ ...INPUT, trends }).recommendations;
+
+      expect(top).toMatchObject({ predicted_clicks: null, display_mode: 'rank' });
+      expect(top.reasons[0]).toBe('Prediksi tren naik (skor +0,42).');
+    }
+  });
+
+  it('shows the number for an accurate run and a menu in number mode', () => {
+    const trends = [{ menu_id: 'm-dimsum', trend_score: 0.42, predicted_clicks: 35.6, display_mode: 'number' }];
+    const [top] = rankPromotions({ ...INPUT, trends }).recommendations;
+
+    expect(top).toMatchObject({ predicted_clicks: 36, display_mode: 'number' });
+  });
+
+  it('tells the owner when the run is not accurate enough', () => {
+    expect(rankPromotions({ ...INPUT, run: { ...RUN, wape: '0.4000' } }).notes).toContain(
+      'Akurasi prediksi belum cukup, jadi angka perkiraan disembunyikan; menu hanya diurutkan.',
+    );
   });
 });
 
