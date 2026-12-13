@@ -8,8 +8,9 @@ import { buildVisionRetryPrompt, buildVisionSystemPrompt, buildVisionUserPrompt 
 import { parseVisionResponse, VisionFormatError } from './visionOutput.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-// Reading a whole photo takes longer than a caption; a busy menu can need 10–15 seconds.
-export const VISION_TIMEOUT_MS = 20_000;
+// Reading a whole photo takes longer than a caption, and Gemini's answer time varies from about 3 to 17 seconds.
+// GEMINI_VISION_TIMEOUT_MS (default 30 s) is the budget for the whole extraction, retry included, so the owner
+// waits at most that long. A timeout is not retried.
 export const VISION_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // Gemini accepts inline images up to 20 MB per request; the endpoint already caps uploads far below that.
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -29,7 +30,7 @@ function supportsThinkingLevel(model) {
  * One Gemini call with the photo in the first user turn. `messages` are the text turns after it (for the retry).
  * Low temperature: this is copying text, not writing.
  */
-async function callGeminiVision({ image, mimeType, messages }) {
+async function callGeminiVision({ image, mimeType, messages, deadline }) {
   const { geminiApiKey, geminiModel, geminiThinkingLevel } = readAiConfig();
   if (!geminiApiKey) throw new LlmError('GEMINI_API_KEY belum diisi');
   if (!geminiModel) throw new LlmError('GEMINI_MODEL belum diisi');
@@ -39,6 +40,9 @@ async function callGeminiVision({ image, mimeType, messages }) {
     { role: 'user', parts: [{ inlineData: { mimeType, data: image.toString('base64') } }, { text: first.text }] },
     ...rest.map(({ role, text }) => ({ role: role === 'assistant' ? 'model' : 'user', parts: [{ text }] })),
   ];
+
+  const timeoutMs = deadline - Date.now();
+  if (timeoutMs <= 0) throw new LlmError('Waktu Gemini Vision habis sebelum percobaan ulang');
 
   let response;
   try {
@@ -56,10 +60,10 @@ async function callGeminiVision({ image, mimeType, messages }) {
           ...(supportsThinkingLevel(geminiModel) && { thinkingConfig: { thinkingLevel: geminiThinkingLevel } }),
         },
       }),
-      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
-    throw networkError('Gemini Vision', err, VISION_TIMEOUT_MS);
+    throw networkError('Gemini Vision', err, timeoutMs);
   }
 
   const body = await response.json().catch(() => null);
@@ -83,17 +87,22 @@ async function callGeminiVision({ image, mimeType, messages }) {
  * with unusable JSON; the endpoint turns that into 503. Throws TypeError for a wrong image or MIME type (a bug in
  * the caller: the endpoint checks the file type first).
  *
- * @param {{ image: Buffer, mimeType: 'image/jpeg'|'image/png'|'image/webp' }} input
+ * @param {{ image: Buffer, mimeType: 'image/jpeg'|'image/png'|'image/webp', deadline?: number }} input
+ *   `deadline` (ms since epoch) lets the caller start the time budget earlier, e.g. before resizing.
  * @returns {Promise<{ items: { name: string, price: number|null, price_text: string|null, confidence: number,
  *   needs_review: boolean }[], warnings: string[] }>}
  */
-export async function extractMenuFromImage({ image, mimeType }) {
+export async function extractMenuFromImage({
+  image,
+  mimeType,
+  deadline = Date.now() + readAiConfig().geminiVisionTimeoutMs,
+}) {
   if (!Buffer.isBuffer(image) || image.length === 0) throw new TypeError('image harus Buffer berisi foto');
   if (image.length > MAX_IMAGE_BYTES) throw new TypeError('image terlalu besar untuk Gemini');
   if (!VISION_MIME_TYPES.includes(mimeType)) throw new TypeError(`mimeType harus ${VISION_MIME_TYPES.join(', ')}`);
 
   const messages = [{ role: 'user', text: buildVisionUserPrompt() }];
-  const firstRaw = await callGeminiVision({ image, mimeType, messages });
+  const firstRaw = await callGeminiVision({ image, mimeType, messages, deadline });
   try {
     return parseVisionResponse(firstRaw);
   } catch (err) {
@@ -108,6 +117,7 @@ export async function extractMenuFromImage({ image, mimeType }) {
         { role: 'assistant', text: firstRaw },
         { role: 'user', text: buildVisionRetryPrompt(err.message) },
       ],
+      deadline,
     });
     try {
       return parseVisionResponse(secondRaw);

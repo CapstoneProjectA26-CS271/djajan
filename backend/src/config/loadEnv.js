@@ -137,11 +137,18 @@ export function loadStorageEnv(source) {
  * pipeline falls back to templates. The model name comes only from GEMINI_MODEL / GROQ_MODEL, never a default in
  * code. Never throws, so the caller can read it on every request.
  */
+// AI settings never stop the server (captions fall back to templates), so an unusable value keeps the default.
+function visionTimeoutMs(raw) {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 5_000 && value <= 120_000 ? value : 30_000;
+}
+
 export function loadAiEnv(source) {
   return Object.freeze({
     geminiApiKey: source.GEMINI_API_KEY?.trim() || null,
     geminiModel: source.GEMINI_MODEL?.trim() || null,
     geminiThinkingLevel: source.GEMINI_THINKING_LEVEL?.trim().toLowerCase() || 'low',
+    geminiVisionTimeoutMs: visionTimeoutMs(source.GEMINI_VISION_TIMEOUT_MS),
     groqApiKey: source.GROQ_API_KEY?.trim() || null,
     groqModel: source.GROQ_MODEL?.trim() || null,
   });
