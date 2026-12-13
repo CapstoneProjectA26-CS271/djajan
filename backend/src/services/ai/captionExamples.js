@@ -29,6 +29,72 @@ export const OWNER_EXAMPLES = [
   },
 ];
 
+/**
+ * Captions the owner really published on Instagram and Threads (contoh_gaya_bahasa_djajan.txt, Des 2026).
+ * Copied as written, with only these changes so the model has no facts to copy:
+ * - other menu names are replaced with "[menu]";
+ * - prices, dates, locations, package contents, offer mechanics, hashtags, and the persona name are left out
+ *   (captions that depend on them are not used at all);
+ * - the brand name is written DJAJAN, as the system prompt requires.
+ * `channels` lists where the example is shown: WhatsApp status gets the short Instagram ones.
+ */
+export const PUBLISHED_EXAMPLES = [
+  {
+    style: 'soft_selling',
+    offer: false,
+    channels: ['instagram', 'facebook', 'whatsapp'],
+    text: 'GAJIAN CAIR JALAN-JALAN❌\nGAJIAN CAIR JAJAN-JAJAN✅\n\nBISA LANGSUNG ORDER SEKARANG KANG NJAJAN!🤩😋🍽',
+  },
+  {
+    style: 'interaksi',
+    offer: false,
+    channels: ['instagram', 'facebook', 'whatsapp'],
+    text: 'Rumah, rumah apa yang bisa bikin lega??\n….\nHOUSEEE banget, untung ada [menu]!!',
+  },
+  {
+    style: 'interaksi',
+    offer: false,
+    channels: ['instagram', 'facebook'],
+    text: 'Mangga, mangga apa yang bikin semua senang?\n\nMANGGAjak teman-teman beli [menu] + ditraktir!!! Hihihi….',
+  },
+  {
+    style: 'soft_selling',
+    offer: false,
+    channels: ['instagram', 'facebook', 'whatsapp'],
+    text: 'Awaass nanti jatuh cintaaa…\nCinta kepada si DJAJAN.\nJangan-jangan kuseleramu😋😋',
+  },
+  {
+    style: 'promo',
+    offer: false,
+    channels: ['instagram', 'facebook'],
+    text: 'Halo Konco DJAJAN!\n\nIni nih menu spesial kami dengan harga murah meriah tapi isiannya rame banget seperti Tunjungan saat malam minggu😆\n\nLESGOW!!! Grab yours!! 😍😍',
+  },
+  {
+    style: 'promo',
+    offer: true,
+    channels: ['instagram', 'facebook', 'whatsapp'],
+    text: 'APETIN PROMONYAAAA!!!!😍😋\n\nCuman modal chat dan klaim aja djajaners💛💚',
+  },
+  {
+    style: 'interaksi',
+    offer: false,
+    channels: ['threads'],
+    text: 'Tim mulut wajib ngunyah mendampingi aktivitas apapun, ANGKAT TANGAANNNN🫵🏼\nMac n Cheese yang cheesenya ngecheese banget, udah berangkatttt. Yang belom, nunggu apa? Gajian ya?🕺🏻',
+  },
+  {
+    style: 'soft_selling',
+    offer: false,
+    channels: ['threads'],
+    text: 'Mac n cheese dengan ngejunya ngeju creamy polll dijamin sendok pengen meluncur terus ke muluttt😋😋\nAda yang belum nyoba sesendok?🤔',
+  },
+  {
+    style: 'interaksi',
+    offer: false,
+    channels: ['threads'],
+    text: 'Wahai threads, pertemukan aku dengan kaum yang suka laperrr malem-malem🤯🤯',
+  },
+];
+
 // Signature phrases from the owner's own past Instagram/Threads captions.
 export const BRAND_PHRASES = [
   'Sapaan pembeli: "Konco Njajan" atau "Kang Njajan".',
