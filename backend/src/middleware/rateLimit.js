@@ -67,3 +67,13 @@ export const aiLimiter = createRateLimiter({
   keyGenerator: (req) => `admin:${req.admin.id}`,
   message: 'Batas pemakaian AI tercapai. Coba lagi dalam 1 menit.',
 });
+
+// POST /api/admin/forecast/refresh: one workflow run per 10 minutes for the whole app, since every admin
+// shares the same forecast. Failed dispatches (503) do not use up the slot.
+export const forecastRefreshLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  limit: 1,
+  skipFailedRequests: true,
+  keyGenerator: () => 'forecast-refresh',
+  message: 'Prediksi baru saja diminta untuk diperbarui. Coba lagi dalam 10 menit.',
+});

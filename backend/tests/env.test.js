@@ -81,10 +81,34 @@ describe('PUBLIC_SITE_URL', () => {
   });
 });
 
+describe('GITHUB_DISPATCH_TOKEN', () => {
+  it('is optional, even in production', () => {
+    const storage = { SUPABASE_URL: 'https://ref.supabase.co', SUPABASE_SERVICE_KEY: 'sb_secret_x' };
+
+    expect(loadServerEnv({ ...serverVars, ...storage, NODE_ENV: 'production' }).GITHUB_DISPATCH_TOKEN).toBeNull();
+  });
+
+  it('keeps a trimmed token', () => {
+    expect(loadServerEnv({ ...serverVars, GITHUB_DISPATCH_TOKEN: ' github_pat_x ' }).GITHUB_DISPATCH_TOKEN).toBe('github_pat_x');
+  });
+});
+
 describe('loadAiEnv', () => {
   it('defaults GEMINI_THINKING_LEVEL to low and lower-cases a set value', () => {
     expect(loadAiEnv({}).geminiThinkingLevel).toBe('low');
     expect(loadAiEnv({ GEMINI_THINKING_LEVEL: ' Minimal ' }).geminiThinkingLevel).toBe('minimal');
+  });
+});
+
+describe('loadAiEnv GEMINI_VISION_TIMEOUT_MS', () => {
+  it.each([
+    [undefined, 30000],
+    ['45000', 45000],
+    ['abc', 30000],
+    ['1000', 30000],
+    ['999999', 30000],
+  ])('reads %s as %i ms', (raw, expected) => {
+    expect(loadAiEnv({ GEMINI_VISION_TIMEOUT_MS: raw }).geminiVisionTimeoutMs).toBe(expected);
   });
 });
 

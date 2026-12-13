@@ -148,19 +148,45 @@ bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
 
 `POST /api/admin/ai/vision/extract` respons:
 ```json
-{ "status": "success", "data": { "items": [ { "name": "Dimsum Mentai", "price": 25000, "confidence": 0.92 } ], "warnings": ["Foto kurang jelas di bagian bawah"] } }
+{
+  "status": "success",
+  "data": {
+    "items": [
+      { "name": "Dimsum Mentai", "price": 25000, "price_text": "25k", "confidence": 0.92, "needs_review": false },
+      { "name": "Es Teh", "price": null, "price_text": null, "confidence": 0.4, "needs_review": true }
+    ],
+    "warnings": ["Harga Es Teh tidak terbaca, isi manual."]
+  }
+}
 ```
-Hasil **tidak** disimpan otomatis.
+- Hasil **tidak** disimpan otomatis; owner mengecek draf di form menu (docs/AI_SPEC.md §2).
+- Foto: satu file di field `image`, JPG/PNG/WEBP (dicek dari isi file), maksimal **10 MB** dan **40 megapiksel**.
+  Backend memutar foto sesuai EXIF, memperkecil sisi terpanjang ke ≤ 1600 px, lalu mengirim ulang sebagai JPEG.
+  Re-encode ini **membuang semua metadata** (EXIF, lokasi GPS, ICC), jadi metadata tidak ikut terkirim ke Gemini.
+- `price` integer rupiah atau `null` (tidak terbaca); `price_text` = harga persis seperti di foto.
+  `needs_review = true` bila `confidence < 0.6`, `price` `null`, atau harga diasumsikan (mis. `25` dibaca `25000`).
+  Maksimal 50 item dan 10 warning.
+- Waktu proses: maksimal **30 detik** sejak foto selesai diunggah ke backend, mencakup antrean resize, Gemini, dan
+  1x percobaan ulang bila balasan Gemini bukan JSON (`GEMINI_VISION_TIMEOUT_MS`, default 30000). Timeout tidak dicoba
+  ulang → 503. Biasanya 2–3 detik. Waktu unggah foto bergantung jaringan pengguna dan **tidak** termasuk, jadi batas
+  tunggu di frontend = 30 detik + waktu unggah.
+- Foto diperkecil satu per satu; antrean maksimal 3 foto. Antrean penuh saat foto masuk, atau sisa waktu < 5 detik
+  saat giliran resize tiba → 503 "AI Vision sedang sibuk. Coba lagi sebentar lagi." (aman dicoba ulang).
+- 400: tanpa foto, bukan JPG/PNG/WEBP, atau foto rusak. 413: lebih dari 10 MB atau 40 megapiksel.
+  429: batas AI bersama caption (10 per admin per menit). 503: Gemini belum dikonfigurasi, mati, timeout, atau dua
+  kali membalas format salah ("AI Vision sedang tidak bisa dipakai. Isi menu secara manual."), atau antrean
+  penuh ("AI Vision sedang sibuk. Coba lagi sebentar lagi.").
 
 ## Admin – Analytics & Rekomendasi
 
-Semua menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (tanggal Asia/Jakarta).
+`summary` menerima `?from=YYYY-MM-DD&to=YYYY-MM-DD&include_synthetic=true|false` (tanggal Asia/Jakarta). `forecast` dan
+`posting-time` membaca hasil run prediksi terakhir yang sukses, tanpa rentang tanggal.
 
 | Method | Path | Data |
 |---|---|---|
 | GET | `/api/admin/analytics/summary` | sesi, klik WA, rasio, tren harian, kanal, menu, varian caption (satu request untuk Dashboard) |
-| GET | `/api/admin/analytics/forecast` | run terakhir sukses: menu terurut (naik daun) + `wape` run, `updated_at`. Per menu `display_mode`: `'number'` → perkiraan 7 hari + WAPE menu; `'rank'` → hanya urutan, **tanpa** `predicted_clicks`. Bila `wape` run > 0.25 atau `null`, semua menu `'rank'` (lihat `docs/AI_SPEC.md`, "Prediksi") |
-| GET | `/api/admin/analytics/posting-time` | jam tersibuk & rekomendasi per kanal |
+| GET | `/api/admin/analytics/forecast` | menu terurut naik daun dari run prediksi terakhir; angka hanya bila cukup akurat (detail di bawah) |
+| GET | `/api/admin/analytics/posting-time` | klik WA per jam & jam rekomendasi per kanal (`?channel=` opsional) |
 | GET | `/api/admin/recommendations` | menu yang disarankan dipromosikan + alasan (data) |
 | POST | `/api/admin/forecast/refresh` | Memicu workflow prediksi (202 Accepted); maks 1x per 10 menit |
 | GET | `/api/admin/forecast/runs?limit=5` | status run terakhir |
@@ -205,3 +231,69 @@ Endpoint terpisah `analytics/menus`, `analytics/channels`, dan `analytics/varian
 - Semua angka dalam satu respons dihitung dari satu snapshot database (transaksi `REPEATABLE READ`), jadi event yang
   masuk saat laporan dihitung ikut di semua angka atau tidak sama sekali.
 - 400: tanggal tidak valid atau sebelum 2000-01-01, `from` setelah `to`, atau rentang > 366 hari.
+
+`GET /api/admin/analytics/posting-time?channel=instagram` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "run": { "finished_at": "2026-12-11T09:00:00.000Z", "data_days": 30, "used_synthetic": true },
+    "timezone": "Asia/Jakarta",
+    "channels": [
+      {
+        "channel": "instagram",
+        "recommended_hours": [19, 20, 21],
+        "hours": [ { "hour": 0, "clicks": 0 }, { "hour": 1, "clicks": 0 } ]
+      }
+    ]
+  }
+}
+```
+- Sumber: `posting_time_stats` dari run terbaru berstatus `success` yang punya baris di tabel itu.
+- `channel` opsional: `utm_source` huruf kecil (`a-z`, `0-9`, `-`, `_`, maksimal 50 karakter). Tanpa `channel` semua kanal
+  dikirim. Kanal tanpa data → `channels: []`.
+- `hours` selalu 24 baris (jam Asia/Jakarta 0–23), jam tanpa klik bernilai 0. `recommended_hours` = jam dengan
+  `is_recommended` (maks. 3 jam teratas, urut jam). Kanal urut total klik terbanyak.
+- Belum ada run → `run: null`, `channels: []` (200, bukan error). `run.used_synthetic = true` wajib diberi label.
+- 400: `channel` tidak valid atau dikirim lebih dari sekali.
+
+`GET /api/admin/analytics/forecast` respons:
+```json
+{
+  "status": "success",
+  "data": {
+    "run": { "finished_at": "2026-12-11T09:00:00.000Z", "data_days": 60, "wape": 0.21, "used_synthetic": true },
+    "show_numbers": true,
+    "horizon_days": 7,
+    "menus": [
+      {
+        "rank": 1, "menu_id": "uuid", "name": "Signature Mac", "slug": "signature-mac", "trend_score": 0.42,
+        "display_mode": "number", "predicted_clicks_7d": 18.5, "wape": 0.18
+      },
+      { "rank": 2, "menu_id": "uuid", "name": "Deluxe Mac", "slug": "deluxe-mac", "trend_score": 0.1, "display_mode": "rank" }
+    ]
+  }
+}
+```
+- Sumber: `menu_forecast` dari run terbaru berstatus `success` yang punya baris di tabel itu. Menu yang sudah dihapus
+  tidak ikut.
+- `predicted_clicks_7d` = jumlah `predicted_clicks` pada 7 tanggal prediksi pertama run itu. Model v1 memprediksi
+  event `menu_view`, jadi tampilkan sebagai **"perkiraan dilihat"**, bukan klik WhatsApp (lihat `docs/AI_SPEC.md`).
+- Urut `trend_score` tertinggi (`null` di akhir), lalu `predicted_clicks_7d`, lalu nama. `rank` mulai dari 1.
+- `show_numbers` = `run.wape` ≤ 0.25. Bila `false` (WAPE > 0.25 atau `null`) semua menu `display_mode: "rank"`.
+  Selain itu `display_mode` mengikuti `menu_forecast.display_mode` (lihat `docs/AI_SPEC.md`, "Prediksi").
+- `predicted_clicks_7d` dan `wape` menu **hanya** ada bila `display_mode` = `"number"`.
+- Belum ada run → `run: null`, `show_numbers: false`, `menus: []` (200, bukan error).
+
+`POST /api/admin/forecast/refresh` (tanpa body) memicu workflow `forecast.yml` di branch `main` lewat GitHub API, memakai
+nilai default input workflow. Respons 202:
+```json
+{ "status": "success", "data": { "requested_at": "2026-12-12T15:00:00.000Z" } }
+```
+- 202 hanya berarti workflow sudah diminta jalan. Hasilnya muncul di `forecast` dan `posting-time` beberapa menit
+  kemudian, setelah run selesai.
+- Maks. 1 permintaan berhasil per 10 menit untuk seluruh aplikasi (bukan per admin) → 429. Permintaan yang gagal (503)
+  tidak dihitung.
+- 503 `"Pembaruan prediksi belum diaktifkan."` bila `GITHUB_DISPATCH_TOKEN` kosong. Di production token ini sengaja
+  dikosongkan selama workflow masih menulis ke database dev.
+- 503 `"Gagal meminta pembaruan prediksi. Coba lagi nanti."` bila GitHub menolak atau tidak bisa dihubungi (batas 10 detik).
