@@ -67,6 +67,8 @@ function readServerVars(source, errors) {
     FRONTEND_ORIGINS: Object.freeze(frontendOrigins),
     JWT_SECRET: jwtSecret,
     PUBLIC_SITE_URL: publicSiteUrl,
+    // Optional everywhere: without it POST /api/admin/forecast/refresh answers 503.
+    GITHUB_DISPATCH_TOKEN: source.GITHUB_DISPATCH_TOKEN?.trim() || null,
   };
 }
 
