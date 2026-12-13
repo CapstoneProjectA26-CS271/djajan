@@ -124,9 +124,10 @@ gaya itu. `channel`: `instagram` | `threads` | `whatsapp` | `facebook`. `promo_p
 lebih kecil dari harga menu. Caption hanya boleh menyebut penawaran (gratis, diskon, promo X%, beli 1 gratis 1, dst.)
 bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. `trend_hint` opsional, **hanya boolean** (default `false`;
 teks atau `"true"` → 400). Bila `true`, server sendiri menulis petunjuk tanpa angka dari sinyal tren menu (mis. "Menu ini
-lagi naik daun: makin banyak yang pesan minggu ini.") dan menaruhnya di field data `trend_hint` prompt. Sumbernya
-hanya data asli: run prediksi dari data sintetis diabaikan dan klik sintetis tidak dihitung, karena caption bersifat
-publik. Tanpa sinyal naik, caption dibuat tanpa petunjuk. Respons **201**:
+lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini.") dan menaruhnya di field data `trend_hint` prompt.
+Sumbernya hanya data asli: run prediksi dari data sintetis diabaikan dan klik sintetis tidak dihitung, karena caption
+bersifat publik. "Banyak yang tanya" hanya dipakai bila klik WA minggu ini ≥ 5 dan naik dari minggu lalu; petunjuk
+tidak pernah mengklaim pesanan. Tanpa sinyal naik, caption dibuat tanpa petunjuk. Respons **201**:
 ```json
 {
   "status": "success",

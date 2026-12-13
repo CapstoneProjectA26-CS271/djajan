@@ -190,7 +190,9 @@ describe('readTrendHint', () => {
 
     const hint = await readTrendHint(CLASSIC);
 
-    expect(hint).toBe('Menu ini lagi naik daun: makin banyak yang pesan minggu ini dan diprediksi terus naik.');
+    expect(hint).toBe(
+      'Menu ini lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini dan diprediksi makin dicari.',
+    );
     expect(listMenuWaClickWeeks).toHaveBeenCalledWith({ today: '2026-12-14', includeSynthetic: false });
   });
 

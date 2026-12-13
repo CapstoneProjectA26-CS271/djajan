@@ -149,8 +149,9 @@ describe('rankPromotions: predicted numbers (docs/AI_SPEC.md "Prediksi")', () =>
 
 describe('trendHintFor', () => {
   it.each([
-    [{ trendScore: 0.4, thisWeek: 9, lastWeek: 3 }, 'makin banyak yang pesan minggu ini dan diprediksi terus naik'],
-    [{ thisWeek: 9, lastWeek: 3 }, 'makin banyak yang pesan minggu ini.'],
+    [{ trendScore: 0.4, thisWeek: 9, lastWeek: 3 }, 'lagi banyak yang tanya lewat WhatsApp minggu ini dan diprediksi makin dicari'],
+    [{ thisWeek: 9, lastWeek: 3 }, 'lagi banyak yang tanya lewat WhatsApp minggu ini.'],
+    [{ thisWeek: 6, lastWeek: 4 }, 'lagi banyak yang tanya lewat WhatsApp minggu ini.'],
     [{ trendScore: 0.4, thisWeek: 1, lastWeek: 3 }, 'diprediksi bakal makin dicari'],
   ])('describes %o without numbers', (signal, text) => {
     const hint = trendHintFor(signal);
@@ -161,5 +162,18 @@ describe('trendHintFor', () => {
 
   it('returns null without a rising signal', () => {
     expect(trendHintFor({ trendScore: -0.2, thisWeek: 2, lastWeek: 2 })).toBeNull();
+  });
+
+  it.each([
+    ['0 to 1 click', { thisWeek: 1, lastWeek: 0 }],
+    ['4 clicks after 2', { thisWeek: 4, lastWeek: 2 }],
+  ])('gives no hint for %s, too few to say many people ask', (_, signal) => {
+    expect(trendHintFor(signal)).toBeNull();
+  });
+
+  it('never claims orders', () => {
+    for (const signal of [{ trendScore: 0.4, thisWeek: 9, lastWeek: 3 }, { thisWeek: 9, lastWeek: 3 }, { trendScore: 0.4 }]) {
+      expect(trendHintFor(signal)).not.toMatch(/pesan|beli|laris|terjual/i);
+    }
   });
 });

@@ -10,6 +10,8 @@ const MAX_DISPLAY_WAPE = 0.25;
 const DAY_MS = 86_400_000;
 // Below this many clicks in the week before, a percentage is noise (1 to 3 clicks reads as "+200%"): counts only.
 const MIN_CLICKS_FOR_PERCENT = 5;
+// A caption is public, so "many people ask" needs at least this many WhatsApp clicks this week (PM decision 13 Des).
+const MIN_CLICKS_FOR_HINT = 5;
 
 const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
@@ -156,15 +158,18 @@ export function rankPromotions({
 
 /**
  * Short, number-free hint for the caption prompt ("Buat caption" on a recommendation). Numbers stay out on purpose:
- * click counts are internal and must not end up in a public caption. Returns null without a rising signal.
+ * click counts are internal and must not end up in a public caption. A WhatsApp click is a question, not an order,
+ * so the hint never claims sales. Returns null without a rising signal.
  * @param {{ trendScore?: number|null, thisWeek?: number, lastWeek?: number }} signal
  */
 export function trendHintFor({ trendScore = null, thisWeek = 0, lastWeek = 0 }) {
   const trending = (trendScore ?? 0) > 0;
-  const growing = thisWeek > lastWeek;
+  const growing = thisWeek >= MIN_CLICKS_FOR_HINT && thisWeek > lastWeek;
 
-  if (trending && growing) return 'Menu ini lagi naik daun: makin banyak yang pesan minggu ini dan diprediksi terus naik.';
-  if (growing) return 'Menu ini lagi naik daun: makin banyak yang pesan minggu ini.';
+  if (trending && growing) {
+    return 'Menu ini lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini dan diprediksi makin dicari.';
+  }
+  if (growing) return 'Menu ini lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini.';
   if (trending) return 'Menu ini diprediksi bakal makin dicari dalam beberapa hari ke depan.';
   return null;
 }

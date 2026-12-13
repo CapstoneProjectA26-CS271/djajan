@@ -121,7 +121,7 @@ describe('POST /api/admin/ai/captions', () => {
   });
 
   it('adds the server-written trend hint only when trend_hint is true', async () => {
-    const hint = 'Menu ini lagi naik daun: makin banyak yang pesan minggu ini.';
+    const hint = 'Menu ini lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini.';
     vi.mocked(readTrendHint).mockResolvedValue(hint);
 
     await createCaptions({ menu_id: MENU_ID, channel: 'instagram', trend_hint: true });
