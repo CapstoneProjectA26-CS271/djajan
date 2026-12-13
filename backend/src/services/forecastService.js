@@ -99,7 +99,8 @@ export async function requestForecastRefresh() {
     throw new ServiceUnavailableError(REFRESH_FAILED, { cause: err });
   }
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 200);
+    // The body is only extra detail for the log; failing to read it must not turn the 503 into a 500.
+    const detail = await response.text().then((text) => text.slice(0, 200), () => '(body unreadable)');
     throw new ServiceUnavailableError(REFRESH_FAILED, {
       cause: new Error(`GitHub workflow dispatch ${response.status}: ${detail}`),
     });

@@ -91,6 +91,17 @@ describe('POST /api/admin/forecast/refresh', () => {
     expect((await refresh()).status).toBe(202);
   });
 
+  it('still answers 503 when the body of a GitHub error cannot be read', async () => {
+    const unreadable = new Response(null, { status: 502 });
+    vi.spyOn(unreadable, 'text').mockRejectedValue(new TypeError('terminated'));
+    fetchMock.mockResolvedValueOnce(unreadable);
+
+    const res = await refresh();
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'error', message: 'Gagal meminta pembaruan prediksi. Coba lagi nanti.' });
+  });
+
   it('answers 503 when GitHub cannot be reached', async () => {
     fetchMock.mockRejectedValueOnce(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
 
