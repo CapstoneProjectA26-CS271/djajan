@@ -116,6 +116,13 @@ describe('buildExamplesBlock', () => {
     }
   });
 
+  // findUnauthorizedOffers misses softer claims, and the model copies them as promises or price claims.
+  it('keeps treats and price claims out of the non-offer published captions', () => {
+    for (const example of PUBLISHED_EXAMPLES.filter((e) => !e.offer)) {
+      expect(example.text).not.toMatch(/traktir|murah|hemat|tunjungan/i);
+    }
+  });
+
   it('shows only the published captions for the requested channel', () => {
     const threadsOnly = PUBLISHED_EXAMPLES.find((e) => e.channels.includes('threads')).text;
     const instagramOnly = PUBLISHED_EXAMPLES.find((e) => !e.channels.includes('threads')).text;

@@ -55,7 +55,8 @@ Ditulis ulang di sini; dipakai sebagai few-shot internal.
 **Caption asli owner (`PUBLISHED_EXAMPLES`).** Diambil dari caption Instagram dan Threads yang pernah diposting owner
 (`contoh_gaya_bahasa_djajan.txt`, Des 2026), ditulis apa adanya. Supaya model tidak menyalin fakta, nama menu lain
 diganti `[menu]`, nama brand ditulis DJAJAN, dan caption yang bergantung pada harga, tanggal, lokasi, isi paket,
-mekanik promo (mis. "Beli 2 Gratis 1"), hashtag, atau nama persona tidak dipakai. Tiap contoh punya daftar kanal:
+mekanik promo (mis. "Beli 2 Gratis 1"), hashtag, atau nama persona tidak dipakai. Contoh non-promo juga dibersihkan
+dari janji atau klaim harga ("ditraktir", "murah meriah") supaya tidak ditiru saat owner tidak mengisi promo. Tiap contoh punya daftar kanal:
 Instagram/Facebook memakai contoh Instagram, Threads memakai contoh Threads, WhatsApp status memakai contoh
 Instagram yang pendek. Daftar lengkapnya ada di `backend/src/services/ai/captionExamples.js`; test memastikan contoh
 tidak memuat angka, hashtag, lokasi, persona, atau penawaran tanpa izin.

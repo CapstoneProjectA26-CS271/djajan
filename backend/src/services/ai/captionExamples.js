@@ -33,7 +33,8 @@ export const OWNER_EXAMPLES = [
  * Captions the owner really published on Instagram and Threads (contoh_gaya_bahasa_djajan.txt, Des 2026).
  * Copied as written, with only these changes so the model has no facts to copy:
  * - other menu names are replaced with "[menu]";
- * - prices, dates, locations, package contents, offer mechanics, hashtags, and the persona name are left out
+ * - prices, dates, locations, package contents, offer mechanics, hashtags, and the persona name are left out,
+ *   and so are offer-like or price claims ("ditraktir", "murah meriah") in examples that are not `offer`
  *   (captions that depend on them are not used at all);
  * - the brand name is written DJAJAN, as the system prompt requires.
  * `channels` lists where the example is shown: WhatsApp status gets the short Instagram ones.
@@ -55,7 +56,7 @@ export const PUBLISHED_EXAMPLES = [
     style: 'interaksi',
     offer: false,
     channels: ['instagram', 'facebook'],
-    text: 'Mangga, mangga apa yang bikin semua senang?\n\nMANGGAjak teman-teman beli [menu] + ditraktir!!! Hihihi….',
+    text: 'Mangga, mangga apa yang bikin semua senang?\n\nMANGGAjak teman-teman beli [menu]!!! Hihihi….',
   },
   {
     style: 'soft_selling',
@@ -67,7 +68,7 @@ export const PUBLISHED_EXAMPLES = [
     style: 'promo',
     offer: false,
     channels: ['instagram', 'facebook'],
-    text: 'Halo Konco DJAJAN!\n\nIni nih menu spesial kami dengan harga murah meriah tapi isiannya rame banget seperti Tunjungan saat malam minggu😆\n\nLESGOW!!! Grab yours!! 😍😍',
+    text: 'Halo Konco DJAJAN!\n\nIni nih menu spesial kami, isiannya rame banget kayak malam minggu😆\n\nLESGOW!!! Grab yours!! 😍😍',
   },
   {
     style: 'promo',
