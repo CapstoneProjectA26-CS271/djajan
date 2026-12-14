@@ -298,6 +298,7 @@ export function AdminMenus() {
         is_available: form.has('available'), image_url: form.has('removePhoto') ? null : selected.image_url,
       }
       if (!body.name || !body.category) throw new Error('Nama dan kategori wajib diisi.')
+      if (body.name.length > 100) throw new Error('Nama menu maksimal 100 karakter. Perpendek nama sebelum menyimpan.')
       if (!Number.isInteger(body.price) || body.price < 1 || body.price > 10000000) throw new Error('Harga harus Rp1–Rp10.000.000.')
       const image = form.get('image')
       if (image?.name) {

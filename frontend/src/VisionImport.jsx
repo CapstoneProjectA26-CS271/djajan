@@ -4,7 +4,7 @@ import { request } from './api'
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 const maxImageBytes = 10 * 1024 * 1024
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent' })
-const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
+const rupiah = new Intl.NumberFormat('id-ID')
 const secondary = 'inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold disabled:opacity-60'
 
 function readDrafts(data) {
@@ -117,7 +117,7 @@ export default function VisionImport({ token, onUnauthorized, formOpen, onReview
             <div className="min-w-0 wrap-anywhere">
               <p className="font-semibold">{item.name || 'Nama belum terbaca'}</p>
               <p className="text-sm text-stone-700">
-                {item.price === null ? 'Harga belum terbaca atau di luar batas' : rupiah.format(item.price)}
+                {item.price === null ? 'Harga belum terbaca atau di luar batas' : `Rp${rupiah.format(item.price)}`}
                 {' · Keyakinan: '}{item.confidence === null ? 'tidak tersedia' : percent.format(item.confidence)}
               </p>
               {needsReview && <p className="mt-1 text-sm font-semibold text-amber-900">Perlu dicek</p>}
