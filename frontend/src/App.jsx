@@ -8,6 +8,7 @@ import { MOTION_OK, SmoothScroll } from './smooth-scroll'
 import { useLoad } from './use-load'
 import { track } from './tracking'
 import { AdminLayout, AdminLogin, AdminMenus } from './Admin'
+import AdminPassword from './AdminPassword'
 import Dashboard from './Dashboard'
 import djajanLogo from './djajan-hero-logo.webp'
 import PromoCalculator from './PromoCalculator'
@@ -532,6 +533,7 @@ function App() {
         <Route index element={<Navigate to="/admin/menus" replace />} />
         <Route path="login" element={<AdminLogin />} />
         <Route path="menus" element={<AdminMenus />} />
+        <Route path="password" element={<AdminPassword />} />
         <Route path="promo" element={<PromoCalculator />} />
         <Route path="dashboard" element={<Dashboard />} />
       </Route>
