@@ -25,15 +25,19 @@ function AdminBrand({ light = false }) {
 
 export function AdminLayout() {
   const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey))
+  const [sessionError, setSessionError] = useState('')
   const { pathname } = useLocation()
   const setSession = useCallback(value => {
     if (value) sessionStorage.setItem(sessionKey, value)
     else sessionStorage.removeItem(sessionKey)
     setToken(value)
   }, [])
-  const logout = useCallback(() => setSession(null), [setSession])
+  const logout = useCallback((message = '') => {
+    setSessionError(message)
+    setSession(null)
+  }, [setSession])
   const auth = useLoad(token ? '/auth/me' : null, token, logout)
-  if (!token && pathname !== '/admin/login') return <Navigate to="/admin/login" replace state={{ from: pathname }} />
+  if (!token && pathname !== '/admin/login') return <Navigate to="/admin/login" replace state={{ from: pathname, error: sessionError }} />
   if (token && auth.loading) return <main className="frame py-8" role="status">Memeriksa sesi…</main>
   if (token && auth.error?.status === 401) return <Navigate to="/admin/login" replace state={{ from: pathname }} />
   if (token && auth.error) return <main className="frame py-8" role="alert">{auth.error.message} <button className={secondary} onClick={auth.retry}>Coba lagi</button> <button className={secondary} onClick={() => setSession(null)}>Keluar</button></main>
@@ -45,8 +49,9 @@ export function AdminLayout() {
           <NavLink className={navItem} to="/admin/dashboard">Dashboard</NavLink>
           <NavLink className={navItem} to={menuPath}>Kelola menu</NavLink>
           <NavLink className={navItem} to="/admin/promo">Kalkulator promo</NavLink>
+          <NavLink className={navItem} to="/admin/password">Ganti password</NavLink>
         </div>
-        <button className="admin-logout" type="button" onClick={logout}>
+        <button className="admin-logout" type="button" onClick={() => logout()}>
           <LogOut size={17} strokeWidth={2.5} aria-hidden="true" /> Keluar
         </button>
       </nav>
@@ -59,7 +64,7 @@ export function AdminLogin() {
   const { token, setSession } = useOutletContext()
   const { state } = useLocation()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => state?.error ?? '')
   const [showPassword, setShowPassword] = useState(false)
   const loginRef = useRef(null)
 
@@ -82,7 +87,7 @@ export function AdminLogin() {
     })
   }, { scope: loginRef, dependencies: [error] })
 
-  if (token) return <Navigate to={['/admin/dashboard', '/admin/promo'].includes(state?.from) ? state.from : menuPath} replace />
+  if (token) return <Navigate to={['/admin/dashboard', '/admin/promo', '/admin/password'].includes(state?.from) ? state.from : menuPath} replace />
   async function login(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
