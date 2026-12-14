@@ -492,6 +492,19 @@ body {
 .howto-step-title { @apply font-display text-lg font-extrabold; }
 .howto-step-text { @apply text-sm/snug text-ink/75; }
 
+.business-location {
+  @apply grid overflow-hidden rounded-(--radius-card) border-2 border-ink bg-white md:grid-cols-[2fr_3fr];
+  box-shadow: var(--shadow-hard-sm);
+}
+.business-location-info { @apply grid content-center justify-items-start gap-3 px-5 py-6 sm:px-8 sm:py-8; }
+.business-location-pin {
+  @apply grid size-12 place-items-center rounded-full border-2 border-ink bg-accent;
+  box-shadow: var(--shadow-hard-sm);
+}
+.business-location-map {
+  @apply block h-full min-h-64 w-full border-t-2 border-ink bg-brand-soft sm:min-h-80 md:border-t-0 md:border-l-2;
+}
+
 /* Footer: one order button, two social links, one wordmark */
 .catalog-footer {
   @apply relative overflow-hidden border-t-2 border-ink bg-ink text-white;
