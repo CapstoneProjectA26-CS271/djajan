@@ -20,6 +20,10 @@ const whatsappNumber = import.meta.env.VITE_WA_NUMBER?.trim()
 const hasWhatsappNumber = /^62\d{7,13}$/.test(whatsappNumber ?? '')
 const INSTAGRAM_URL = 'https://www.instagram.com/djajan.idn/'
 const THREADS_URL = 'https://www.threads.com/@djajan.idn'
+const LOCATION_ADDRESS = ['Jl. Bumiarjo No.24, RT.009/RW.05', 'Darmo, Kec. Wonokromo, Surabaya', 'Jawa Timur 60241']
+const LOCATION_MAP_QUERY = encodeURIComponent('Jl. Bumiarjo No.24, Darmo, Wonokromo, Surabaya, Jawa Timur 60241')
+const LOCATION_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${LOCATION_MAP_QUERY}`
+const LOCATION_MAP_EMBED_URL = `https://www.google.com/maps?q=${LOCATION_MAP_QUERY}&z=17&output=embed`
 
 const RIBBON_ITEMS = ['DJAJAN.', 'MAC & CHEESE', 'SURABAYA', 'SEJAK 2020', 'CREAMY & CHEESY']
 
@@ -312,6 +316,28 @@ function Home() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+      <section id="lokasi" className="frame pb-12 sm:pb-20" aria-labelledby="location-title">
+        <div className="business-location">
+          <div className="business-location-info">
+            <span className="business-location-pin" aria-hidden="true"><MapPin size={25} strokeWidth={2.5} /></span>
+            <h2 id="location-title" className="font-display text-2xl font-extrabold tracking-tight sm:text-4xl">Lokasi DJAJAN</h2>
+            <address className="text-sm leading-relaxed not-italic text-ink/85 sm:text-base">
+              {LOCATION_ADDRESS.map(line => <span className="block" key={line}>{line}</span>)}
+            </address>
+            <a className="action mt-2 w-fit" href={LOCATION_MAP_URL} target="_blank" rel="noopener noreferrer">
+              Buka Google Maps <ArrowUpRight size={18} strokeWidth={2.5} aria-hidden="true" />
+            </a>
+          </div>
+          <iframe
+            className="business-location-map"
+            title="Peta lokasi DJAJAN di Google Maps"
+            src={LOCATION_MAP_EMBED_URL}
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
         </div>
       </section>
     </main>
