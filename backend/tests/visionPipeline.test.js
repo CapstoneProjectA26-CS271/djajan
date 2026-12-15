@@ -122,6 +122,8 @@ describe('extractMenuFromImage', () => {
     });
 
     it('does not retry a timeout', async () => {
+      // The message holds the remaining budget, so a real clock could make it 9999 ms.
+      vi.spyOn(Date, 'now').mockReturnValue(5000);
       vi.mocked(fetch).mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'));
 
       await expect(extractMenuFromImage({ image: IMAGE, mimeType: 'image/jpeg' })).rejects.toThrow(
