@@ -413,6 +413,12 @@ paths:
                   type: [string, 'null']
                   maxLength: 200
                   description: Catatan owner, diperlakukan sebagai data; baris baru dirapikan jadi spasi.
+                trend_hint:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Hanya saklar. Bila true, server menulis petunjuk tren tanpa angka dari data asli (bukan sintetis);
+                    klien tidak pernah mengirim teks petunjuk.
       responses:
         '201':
           description: Caption tersimpan
@@ -788,9 +794,10 @@ paths:
                                 caption_request:
                                   type: object
                                   description: Memilih menu di Studio Caption. Bukan body siap kirim; POST /api/admin/ai/captions juga butuh channel.
-                                  required: [menu_id]
+                                  required: [menu_id, trend_hint]
                                   properties:
                                     menu_id: { type: string, format: uuid }
+                                    trend_hint: { type: boolean, enum: [true] }
                           posting_times:
                             type: array
                             items:

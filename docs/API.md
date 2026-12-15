@@ -116,13 +116,18 @@ Upload foto (`POST /api/admin/uploads`):
 
 `POST /api/admin/ai/captions` body:
 ```json
-{ "menu_id": "uuid", "channel": "instagram", "style": "promo", "promo_price": 20000, "extra_note": "promo akhir pekan" }
+{ "menu_id": "uuid", "channel": "instagram", "style": "promo", "promo_price": 20000, "extra_note": "promo akhir pekan", "trend_hint": true }
 ```
 `extra_note` ≤ 200 karakter (diperlakukan sebagai data, bukan instruksi; baris baru dan karakter kontrol dirapikan
 jadi satu spasi). `style` opsional: `promo` | `soft_selling` | `interaksi`; tanpa `style` ketiga varian memakai ketiga
 gaya itu. `channel`: `instagram` | `threads` | `whatsapp` | `facebook`. `promo_price` opsional, bilangan bulat dan harus
 lebih kecil dari harga menu. Caption hanya boleh menyebut penawaran (gratis, diskon, promo X%, beli 1 gratis 1, dst.)
-bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. Respons **201**:
+bila `promo_price` diisi; aturannya di `docs/AI_SPEC.md`. `trend_hint` opsional, **hanya boolean** (default `false`;
+teks atau `"true"` → 400). Bila `true`, server sendiri menulis petunjuk tanpa angka dari sinyal tren menu (mis. "Menu ini
+lagi naik daun: lagi banyak yang tanya lewat WhatsApp minggu ini.") dan menaruhnya di field data `trend_hint` prompt.
+Sumbernya hanya data asli: run prediksi dari data sintetis diabaikan dan klik sintetis tidak dihitung, karena caption
+bersifat publik. "Banyak yang tanya" hanya dipakai bila klik WA minggu ini ≥ 5 dan naik dari minggu lalu; petunjuk
+tidak pernah mengklaim pesanan. Tanpa sinyal naik, caption dibuat tanpa petunjuk. Respons **201**:
 ```json
 {
   "status": "success",
@@ -313,7 +318,7 @@ nilai default input workflow. Respons 202:
           "Prediksi tren naik (skor +0,42), perkiraan dilihat 19 kali di periode prediksi.",
           "Klik WhatsApp 7 hari terakhir 8, naik dari 5 pada 7 hari sebelumnya (+60%)."
         ],
-        "caption_request": { "menu_id": "uuid" }
+        "caption_request": { "menu_id": "uuid", "trend_hint": true }
       }
     ],
     "posting_times": [{ "channel": "instagram", "hours": [{ "hour": 19, "clicks": 12 }, { "hour": 12, "clicks": 9 }] }],
@@ -337,7 +342,7 @@ nilai default input workflow. Respons 202:
 - `posting_times` = jam rekomendasi dari run `posting-time` terakhir, urut klik terbanyak.
 - `caption_request` untuk tombol "Buat caption": tombol membuka Studio Caption dengan menu `menu_id` sudah terpilih.
   `caption_request` bukan body siap kirim, karena `POST /api/admin/ai/captions` juga mewajibkan `channel`. Frontend
-  mengirim `menu_id` dan `channel` setelah owner memilih kanal. `trend_hint` menyusul di PR terpisah.
+  mengirim `menu_id`, `channel` pilihan owner, dan `trend_hint: true` setelah owner memilih kanal.
 - `notes` = kalimat siap tampil (data sintetis, angka disembunyikan, prediksi lama, belum ada klik).
 - Belum ada run sukses atau tidak ada menu yang naik → tetap 200 (`run: null` dan/atau `recommendations: []`) dengan
   `notes`. 400 bila `include_synthetic` bukan `true`/`false`. Respons tidak pernah memuat `cost_price`.

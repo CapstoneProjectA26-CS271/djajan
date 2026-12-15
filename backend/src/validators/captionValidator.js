@@ -22,7 +22,14 @@ function normalizeExtraNote(value) {
 /** Body of POST /api/admin/ai/captions (docs/API.md). promo_price < menu price is checked in the service. */
 export function validateCaptionRequest(body) {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) fail('Data caption tidak valid');
-  const { menu_id: menuId, channel, style = null, promo_price: promoPrice = null, extra_note: extraNote } = body;
+  const {
+    menu_id: menuId,
+    channel,
+    style = null,
+    promo_price: promoPrice = null,
+    extra_note: extraNote,
+    trend_hint: trendHint = false,
+  } = body;
 
   if (typeof menuId !== 'string' || !UUID_PATTERN.test(menuId)) fail('menu_id tidak valid');
   if (!CHANNELS.includes(channel)) fail(`Kanal harus salah satu dari: ${CHANNELS.join(', ')}`);
@@ -33,5 +40,8 @@ export function validateCaptionRequest(body) {
     fail('Harga promo harus bilangan bulat rupiah lebih dari 0, contoh 20000');
   }
 
-  return { menuId, channel, style, promoPrice, extraNote: normalizeExtraNote(extraNote) };
+  // Only a switch: the hint text is written by the server, so no client text reaches the prompt this way.
+  if (typeof trendHint !== 'boolean') fail('trend_hint harus true atau false');
+
+  return { menuId, channel, style, promoPrice, extraNote: normalizeExtraNote(extraNote), trendHint };
 }
