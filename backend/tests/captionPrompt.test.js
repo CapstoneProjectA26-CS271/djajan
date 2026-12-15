@@ -9,7 +9,7 @@ import {
   formatRupiah,
   MAX_EXTRA_NOTE_LENGTH,
 } from '../src/services/ai/captionPrompt.js';
-import { OWNER_EXAMPLES } from '../src/services/ai/captionExamples.js';
+import { OWNER_EXAMPLES, PUBLISHED_EXAMPLES } from '../src/services/ai/captionExamples.js';
 import { CAPTION_STYLES, findUnauthorizedOffers } from '../src/services/ai/captionRules.js';
 
 const MENU = {
@@ -111,8 +111,50 @@ describe('buildExamplesBlock', () => {
   });
 
   it('never shows an offer to the model through the non-offer examples', () => {
-    for (const example of OWNER_EXAMPLES.filter((e) => !e.offer)) {
+    for (const example of [...OWNER_EXAMPLES, ...PUBLISHED_EXAMPLES].filter((e) => !e.offer)) {
       expect(findUnauthorizedOffers(example.text)).toEqual([]);
+    }
+  });
+
+  // findUnauthorizedOffers misses softer claims, and the model copies them as promises or price claims.
+  it('keeps treats and price claims out of the non-offer published captions', () => {
+    for (const example of PUBLISHED_EXAMPLES.filter((e) => !e.offer)) {
+      expect(example.text).not.toMatch(/traktir|murah|hemat|tunjungan/i);
+    }
+  });
+
+  it('shows only the published captions for the requested channel', () => {
+    const threadsOnly = PUBLISHED_EXAMPLES.find((e) => e.channels.includes('threads')).text;
+    const instagramOnly = PUBLISHED_EXAMPLES.find((e) => !e.channels.includes('threads')).text;
+
+    expect(buildExamplesBlock({ channel: 'threads' })).toContain(threadsOnly);
+    expect(buildExamplesBlock({ channel: 'threads' })).not.toContain(instagramOnly);
+    expect(buildExamplesBlock({ channel: 'instagram' })).toContain(instagramOnly);
+    expect(buildExamplesBlock({ channel: 'instagram' })).not.toContain(threadsOnly);
+  });
+
+  it('gives every channel at least one published caption', () => {
+    for (const channel of Object.keys(CHANNEL_GUIDE)) {
+      expect(PUBLISHED_EXAMPLES.some((e) => e.channels.includes(channel) && !e.offer)).toBe(true);
+    }
+  });
+
+  it('leaves out the published offer caption without a promo price', () => {
+    const offer = PUBLISHED_EXAMPLES.find((e) => e.offer).text;
+
+    expect(buildExamplesBlock({ channel: 'instagram' })).not.toContain(offer);
+    expect(buildExamplesBlock({ channel: 'instagram', promoActive: true })).toContain(offer);
+  });
+
+  // The model copies whatever the examples contain, so they must hold no facts of their own.
+  it.each(PUBLISHED_EXAMPLES.map((e) => [e.text.split('\n')[0], e]))('keeps facts out of "%s"', (_, example) => {
+    expect(example.text).not.toMatch(/mijan|mijo|mimin/i);
+    expect(example.text).not.toMatch(/\d/);
+    expect(example.text).not.toContain('#');
+    expect(example.text).not.toMatch(/📍|https?:/);
+    expect(example.text).not.toMatch(/\bdjajan\b/);
+    for (const channel of example.channels) {
+      expect(example.text.length).toBeLessThanOrEqual(CHANNEL_GUIDE[channel].maxLength);
     }
   });
 });
@@ -123,6 +165,13 @@ describe('buildUserPrompt', () => {
 
     expect(prompt).toContain('"name": "Signature Mac"');
     expect(prompt).toContain('"catatan_owner": "promo akhir pekan"');
+  });
+
+  it('shows the published captions of the requested channel', () => {
+    const threadsOnly = PUBLISHED_EXAMPLES.find((e) => e.channels.includes('threads')).text;
+
+    expect(buildUserPrompt(MENU, { channel: 'threads' })).toContain(threadsOnly);
+    expect(buildUserPrompt(MENU, { channel: 'whatsapp' })).not.toContain(threadsOnly);
   });
 });
 

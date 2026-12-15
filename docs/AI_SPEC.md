@@ -6,8 +6,9 @@ PJ: AI-1 (caption & rekomendasi), AI-2 (vision, evaluasi, guardrail), FS-1 (inte
 
 ### Input yang dikirim ke LLM
 - **System prompt:** peran copywriter DJAJAN, brand voice dari owner (lihat "Brand voice"), aturan wajib (lihat di bawah).
-- **Few-shot:** 4 contoh gaya dari owner (lihat "Contoh gaya dari owner") + caption ber-`feedback = 'like'` terbaru
-  (maks 3). Contoh berpenawaran hanya dipakai bila owner mengisi `promo_price`.
+- **Few-shot:** 4 contoh gaya dari owner + caption asli owner untuk kanal yang diminta (lihat "Contoh gaya dari
+  owner") + caption ber-`feedback = 'like'` terbaru (maks 3). Contoh berpenawaran hanya dipakai bila owner mengisi
+  `promo_price`.
 - **Grounding (JSON, bukan teks bebas):** `name`, `price_display` (`Rp25.000`), `promo_price_display` (opsional),
   `description`, `category`, `channel`, `style`, `trend_hint` (opsional, dari `menu_forecast`).
 - **Catatan owner (`extra_note`)** ditaruh di field data terpisah, dibatasi 200 karakter, dengan instruksi
@@ -50,6 +51,15 @@ Ditulis ulang di sini; dipakai sebagai few-shot internal.
 | `soft_selling` | "Pengen makan enak tapi dompet lagi tipis? 👀 Tenang, DJAJAN siap: creamy, gurih, dan bikin happy 💛" |
 | `promo` (hanya bila `promo_price` diisi) | "Psst, lagi ada promo nih! 👀 Menu favoritmu jadi lebih hemat di DJAJAN. Buruan sebelum kelewatan ✨" |
 | `interaksi` | "Kamu tim cheesy atau tim pedas? 🌶🧀 Di DJAJAN dua-duanya sama-sama bikin mood makan naik!" |
+
+**Caption asli owner (`PUBLISHED_EXAMPLES`).** Diambil dari caption Instagram dan Threads yang pernah diposting owner
+(`contoh_gaya_bahasa_djajan.txt`, Des 2026), ditulis apa adanya. Supaya model tidak menyalin fakta, nama menu lain
+diganti `[menu]`, nama brand ditulis DJAJAN, dan caption yang bergantung pada harga, tanggal, lokasi, isi paket,
+mekanik promo (mis. "Beli 2 Gratis 1"), hashtag, atau nama persona tidak dipakai. Contoh non-promo juga dibersihkan
+dari janji atau klaim harga ("ditraktir", "murah meriah") supaya tidak ditiru saat owner tidak mengisi promo. Tiap contoh punya daftar kanal:
+Instagram/Facebook memakai contoh Instagram, Threads memakai contoh Threads, WhatsApp status memakai contoh
+Instagram yang pendek. Daftar lengkapnya ada di `backend/src/services/ai/captionExamples.js`; test memastikan contoh
+tidak memuat angka, hashtag, lokasi, persona, atau penawaran tanpa izin.
 
 ### Validator (kode backend, wajib dites)
 1. JSON valid, tepat 3 varian, tiap `text` tidak kosong dan dalam batas panjang kanal.
