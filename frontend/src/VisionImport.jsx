@@ -1,11 +1,11 @@
 import { useState } from 'react'
+import { ChevronDown, ImagePlus } from 'lucide-react'
 import { request } from './api'
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 const maxImageBytes = 10 * 1024 * 1024
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent' })
 const rupiah = new Intl.NumberFormat('id-ID')
-const secondary = 'inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold disabled:opacity-60'
 
 function readDrafts(data) {
   if (!Array.isArray(data?.items)) {
@@ -78,29 +78,35 @@ export default function VisionImport({ token, onUnauthorized, formOpen, onReview
     })
   }
 
-  return <details className="rounded-xl border border-stone-200 bg-white p-4 sm:p-6">
-    <summary className="min-h-11 cursor-pointer py-2 text-lg font-bold">Isi dari foto daftar menu</summary>
-    <form onSubmit={extract} aria-busy={busy} className="mt-2">
-      <fieldset disabled={busy || formOpen} className="flex flex-wrap items-end gap-3">
+  return <details className="dash-card admin-vision-panel">
+    <summary className="admin-vision-summary">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="admin-vision-icon"><ImagePlus size={20} aria-hidden="true" /></span>
+        <span className="font-display text-base font-extrabold sm:text-lg">Isi dari foto daftar menu</span>
+      </span>
+      <ChevronDown className="admin-vision-chevron shrink-0 text-brand-dark" size={20} aria-hidden="true" />
+    </summary>
+    <form onSubmit={extract} aria-busy={busy}>
+      <fieldset disabled={busy || formOpen} className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <label className="grid min-w-0 flex-auto gap-1 text-sm font-semibold">
           Foto daftar menu (JPG, PNG, atau WebP · maks. 10 MB)
-          <input className="w-full min-w-0 rounded-lg border border-stone-400 p-2" type="file" name="image"
+          <input className="dash-input admin-file-input" type="file" name="image"
             accept={imageTypes.join(',')} required onChange={() => {
               setError('')
               setRetryImage(null)
             }} />
         </label>
-        <button className="action" type="submit">{busy ? 'Membaca foto…' : 'Baca foto'}</button>
+        <button className="dash-btn" type="submit">{busy ? 'Membaca foto…' : 'Baca foto'}</button>
       </fieldset>
     </form>
     {busy && <p role="status" className="mt-3 text-sm">Membaca foto… proses AI bisa memakan waktu sekitar 30 detik.</p>}
     {error && <div className="mt-3 flex flex-wrap items-center gap-3">
-      <p role="alert" className="text-sm text-red-800">{error}</p>
-      {retryImage && <button className={secondary} type="button" disabled={busy || formOpen}
+      <p role="alert" className="dash-alert grow">{error}</p>
+      {retryImage && <button className="admin-menu-action" type="button" disabled={busy || formOpen}
         onClick={() => { void extractImage(retryImage) }}>Coba lagi</button>}
     </div>}
-    {result && <section className="mt-4 border-t border-stone-200 pt-4" aria-labelledby="vision-drafts-title">
-      <h2 id="vision-drafts-title" className="font-bold">Draf hasil pembacaan</h2>
+    {result && <section className="mt-4 border-t border-ink/15 pt-4" aria-labelledby="vision-drafts-title">
+      <h2 id="vision-drafts-title" className="dash-title">Draf hasil pembacaan</h2>
       <p role="status" className="mt-1 text-sm text-stone-700">
         {result.items.length ? `${result.items.length} draf tersisa. Periksa setiap draf sebelum menyimpan.`
           : result.saved ? 'Semua draf dari foto ini sudah disimpan.'
@@ -113,7 +119,7 @@ export default function VisionImport({ token, onUnauthorized, formOpen, onReview
         {result.items.map(item => {
           const needsReview = item.needsReview || !item.name || item.name.length > 100 || item.price === null
             || item.confidence === null || item.confidence < 0.6
-          return <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 p-3">
+          return <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-control) border border-ink/15 bg-brand-soft/35 p-3">
             <div className="min-w-0 wrap-anywhere">
               <p className="font-semibold">{item.name || 'Nama belum terbaca'}</p>
               <p className="text-sm text-stone-700">
@@ -123,7 +129,7 @@ export default function VisionImport({ token, onUnauthorized, formOpen, onReview
               {needsReview && <p className="mt-1 text-sm font-semibold text-amber-900">Perlu dicek</p>}
               {needsReview && item.priceText && <p className="text-sm text-stone-700">Teks harga di foto: {item.priceText}</p>}
             </div>
-            <button className={secondary} type="button" disabled={busy || formOpen} onClick={() => review(item)}>
+            <button className="admin-menu-action" type="button" disabled={busy || formOpen} onClick={() => review(item)}>
               Periksa draf<span className="sr-only"> {item.id + 1}</span>
             </button>
           </li>

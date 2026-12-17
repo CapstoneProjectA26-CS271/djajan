@@ -574,21 +574,24 @@ body {
   @apply ml-2 rounded-(--radius-pill) border-2 border-current px-2 py-0.5 font-sans text-[.65rem] font-extrabold tracking-wider uppercase;
 }
 .admin-nav {
-  @apply mx-auto flex max-w-[88rem] flex-wrap items-center justify-between gap-3 rounded-(--radius-card) border-2 border-ink bg-white px-3 py-2 sm:px-5;
+  @apply mx-auto flex max-w-[88rem] flex-wrap items-center justify-between gap-2 rounded-(--radius-card) border-2 border-ink bg-white px-3 py-2 sm:gap-3 sm:px-5;
   box-shadow: var(--shadow-hard-sm);
 }
+.admin-nav .admin-brand { @apply text-xl sm:text-2xl; }
 .admin-nav-links {
-  @apply order-last flex w-full flex-wrap gap-1 border-t-2 border-dashed border-ink/15 pt-2 sm:order-none sm:w-auto sm:border-0 sm:pt-0;
+  @apply order-last grid w-full grid-cols-2 gap-1.5 border-t border-ink/15 pt-2 sm:grid-cols-4 lg:order-none lg:flex lg:w-auto lg:gap-1 lg:border-0 lg:pt-0;
 }
 .admin-nav-item {
-  @apply inline-flex min-h-11 flex-1 items-center justify-center rounded-(--radius-pill) px-4 text-sm font-extrabold text-ink/75 sm:flex-none;
+  @apply inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-(--radius-control) border border-ink/10 bg-brand-soft/55 px-2 py-1 text-center text-xs leading-tight font-extrabold text-ink/80 sm:text-sm lg:rounded-(--radius-pill) lg:border-transparent lg:bg-transparent lg:px-4;
   transition: background-color 160ms ease, color 160ms ease, transform var(--dur-lift) var(--ease-spring);
 }
-.admin-nav-item:hover { @apply bg-brand-soft text-ink; }
-.admin-nav-item[aria-current="page"] { @apply bg-ink text-accent; }
+.admin-nav-icon { @apply hidden shrink-0 min-[360px]:block lg:hidden; }
+.admin-nav-item:hover { @apply border-ink/25 bg-brand-soft text-ink; }
+.admin-nav-item[aria-current="page"] { @apply border-ink bg-ink text-accent; }
+.admin-nav-item:focus-visible { @apply outline-2 outline-offset-2 outline-brand-dark; }
 .admin-nav-item:active { transform: scale(.96); transition-duration: var(--dur-press); }
 .admin-logout {
-  @apply inline-flex min-h-11 items-center gap-2 rounded-(--radius-pill) border-2 border-ink/20 px-4 text-sm font-bold transition-colors hover:border-ink hover:bg-ink hover:text-accent;
+  @apply ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-(--radius-pill) border-2 border-ink/20 px-2.5 text-sm font-bold transition-colors hover:border-ink hover:bg-ink hover:text-accent sm:gap-2 sm:px-4 lg:ml-0;
 }
 
 /* ---------- Dashboard ---------- */
@@ -621,6 +624,68 @@ body {
 .dash-filter > summary { list-style: none; }
 .dash-filter > summary::-webkit-details-marker { display: none; }
 .dash-filter[open] .dash-chip { @apply bg-ink text-accent; }
+
+/* ---------- Admin menu ---------- */
+.admin-menu-header {
+  @apply flex flex-wrap items-center justify-between gap-4 rounded-(--radius-card) border-2 border-ink bg-accent px-4 py-5 sm:px-6 sm:py-7;
+  box-shadow: var(--shadow-hard-sm);
+}
+.admin-menu-catalog { @apply p-0; }
+.admin-menu-toolbar {
+  @apply flex flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between;
+}
+.admin-menu-columns, .admin-menu-row {
+  @apply items-center gap-x-4 px-4 sm:px-6;
+}
+.admin-menu-columns {
+  @apply hidden border-y border-ink/15 bg-brand-soft/70 py-2.5 text-xs font-extrabold tracking-wide text-ink/75 uppercase lg:grid;
+}
+.admin-menu-row { @apply grid grid-cols-[minmax(0,1fr)_auto] gap-y-3 py-4; }
+.admin-menu-columns, .admin-menu-row {
+  @apply lg:grid-cols-[minmax(0,1fr)_minmax(6rem,.4fr)_minmax(8rem,.45fr)_20rem];
+}
+.admin-menu-row + .admin-menu-row { @apply border-t border-ink/15; }
+.admin-menu-identity { @apply col-span-full flex min-w-0 items-center gap-3 lg:col-span-1; }
+.admin-menu-thumb {
+  @apply size-14 shrink-0 rounded-(--radius-control) border-2 border-ink font-display text-2xl font-extrabold;
+}
+.admin-menu-status {
+  @apply inline-flex w-fit items-center gap-1.5 justify-self-end rounded-full bg-stone-100 px-2.5 py-1 text-xs font-bold text-stone-700 lg:justify-self-start;
+}
+.admin-menu-status[data-available="true"] { @apply bg-green-50 text-green-900; }
+.admin-menu-actions {
+  @apply col-span-full flex flex-wrap gap-2 border-t border-ink/10 pt-3 lg:col-span-1 lg:border-0 lg:pt-0;
+}
+.admin-menu-action {
+  @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-(--radius-control) border border-ink/25 bg-white px-2.5 text-sm font-extrabold text-ink transition-colors hover:border-ink hover:bg-brand-soft disabled:pointer-events-none disabled:opacity-55;
+}
+.admin-menu-action svg { @apply shrink-0; }
+.admin-menu-caption { @apply border-brand-dark/25 bg-brand-soft text-brand-dark hover:bg-accent; }
+.admin-menu-delete { @apply text-red-800 hover:border-red-800 hover:bg-red-50; }
+.admin-menu-placeholder { @apply grid justify-items-center gap-3 border-t border-ink/15 px-4 py-8 text-center text-sm; }
+.admin-menu-fields { @apply grid min-w-0 gap-4 sm:grid-cols-2; }
+.admin-menu-fields > label { @apply min-w-0 gap-1 text-sm font-semibold; }
+.admin-menu-fields input:not([type="checkbox"]), .admin-menu-fields textarea, .admin-menu-fields select { @apply mt-1; }
+.admin-menu-fields textarea { @apply py-2; }
+.admin-file-input { @apply min-w-0 cursor-pointer p-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60; }
+.admin-file-input::file-selector-button {
+  @apply mr-2 min-h-9 cursor-pointer rounded-(--radius-control) border border-ink bg-accent px-3 font-extrabold text-ink transition-colors;
+}
+.admin-file-input:not(:disabled):hover::file-selector-button { @apply bg-brand-soft; }
+.admin-file-input:disabled::file-selector-button { @apply cursor-not-allowed; }
+.admin-menu-success { @apply rounded-(--radius-control) border border-green-800/25 bg-green-50 p-3 text-sm font-semibold text-green-900; }
+.admin-menu-page .dash-btn:disabled { @apply pointer-events-none opacity-55; }
+.admin-vision-panel { @apply py-0; }
+.admin-vision-panel[open] { @apply pb-5; }
+.admin-vision-summary {
+  @apply flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink;
+}
+.admin-vision-summary::-webkit-details-marker { display: none; }
+.admin-vision-panel[open] .admin-vision-summary { @apply mb-4 border-b border-ink/15; }
+.admin-vision-panel[open] .admin-vision-chevron { @apply rotate-180; }
+.admin-vision-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-(--radius-control) border border-ink bg-accent text-ink;
+}
 
 /* Demo-data switch */
 .dash-switch { @apply inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold; }
