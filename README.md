@@ -181,7 +181,7 @@ Owner UMKM Djajan sebelumnya menyusun caption promosi secara manual dan menyalin
 - **AI Vision Menu Extraction:** Mengekstrak nama dan harga menu dari foto daftar menu menjadi draf siap koreksi di panel admin sebelum disimpan.
 
 ### Sumber API, Dataset, dan Library
-- **Model & Provider API:** Google Gemini API (`gemini-3.5-flash` sebagai model utama Copywriting & Vision, `gemini-3.5-flash-lite` sebagai cadangan Vision) dan Groq API (`openai/gpt-oss-120b` sebagai cadangan Copywriting).
+- **Model & Provider API:** Google Gemini API (`gemini-3.5-flash-lite` untuk Copywriting & Vision) dan Groq API (`openai/gpt-oss-120b` sebagai cadangan Copywriting). Nama model dibaca dari environment (`GEMINI_MODEL`, `GROQ_MODEL`). Jika kedua layanan gagal, caption memakai template. Vision tidak memiliki model cadangan; admin dapat mencoba lagi.
 - **Dataset:** Data resmi 4 menu Djajan dari owner (nama, harga, deskripsi, contoh gaya bahasa) dan 20 kasus uji sintetik (`docs/eval/`) untuk evaluasi akurasi fakta serta ketahanan *prompt injection*.
 - **Library:** `@google/genai` (SDK resmi Google Gemini) dan `sharp` (validasi serta kompresi gambar input sebelum dikirim ke model Vision).
 
