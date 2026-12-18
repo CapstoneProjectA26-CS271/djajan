@@ -20,7 +20,9 @@ PJ: AI-1 (caption & rekomendasi), AI-2 (vision, evaluasi, guardrail), FS-1 (inte
 - Jangan menyebut penawaran apa pun (gratis, diskon, promo X%, beli 1 gratis 1, voucher, cashback, dan sejenisnya)
   **kecuali** owner mengisi `promo_price` di form. Gaya `promo` tanpa `promo_price` berarti nada ajakan membeli,
   bukan penawaran harga.
-- Panjang per kanal: Instagram ≤ 600 karakter + ≤ 8 hashtag; Threads ≤ 450; WhatsApp status ≤ 300, tanpa hashtag.
+- Panjang per kanal: Instagram dan Facebook ≤ 300 karakter + ≤ 5 hashtag; Threads ≤ 250; WhatsApp status ≤ 200, tanpa
+  hashtag. Prompt meminta sekitar separuh batas itu (±150, 125, dan 100 karakter), mengikuti panjang caption owner
+  sendiri; saat UAT 18 Des 2026 owner menilai caption ±450 karakter terlalu panjang.
 - Akhiri dengan ajakan klik tautan / pesan via WhatsApp. Tautan **tidak** ditulis LLM — backend yang menambahkan.
 
 ### Format output (wajib JSON)

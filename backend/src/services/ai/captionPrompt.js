@@ -19,17 +19,19 @@ const STYLE_GUIDE = {
 };
 
 // Facebook is in the channel enum but not in AI_SPEC.md yet; it follows Instagram.
+// Limits follow the owner's own posts (72-179 characters): at UAT on 18 Dec 2026 the owner found 450-character
+// captions too long.
 export const CHANNEL_GUIDE = {
-  instagram: { label: 'Instagram', maxLength: 600, hashtags: 'maksimal 8 hashtag di akhir' },
-  facebook: { label: 'Facebook', maxLength: 600, hashtags: 'maksimal 8 hashtag di akhir' },
-  threads: { label: 'Threads', maxLength: 450, hashtags: 'maksimal 3 hashtag di akhir' },
-  whatsapp: { label: 'WhatsApp status', maxLength: 300, hashtags: 'TANPA hashtag sama sekali' },
+  instagram: { label: 'Instagram', maxLength: 300, hashtags: 'maksimal 5 hashtag di akhir' },
+  facebook: { label: 'Facebook', maxLength: 300, hashtags: 'maksimal 5 hashtag di akhir' },
+  threads: { label: 'Threads', maxLength: 250, hashtags: 'maksimal 3 hashtag di akhir' },
+  whatsapp: { label: 'WhatsApp status', maxLength: 200, hashtags: 'TANPA hashtag sama sekali' },
 };
 
 export const MAX_EXTRA_NOTE_LENGTH = 200;
 const MAX_LIKED_EXAMPLES = 3;
-// Models overshoot an exact limit, so the prompt asks for about 75% of the hard maximum.
-const TARGET_LENGTH_RATIO = 0.75;
+// Models overshoot an exact limit, so the prompt asks for about half of the hard maximum.
+const TARGET_LENGTH_RATIO = 0.5;
 
 /** 25000 -> "Rp25.000" */
 export function formatRupiah(amount) {
