@@ -61,7 +61,7 @@ describe('buildGrounding', () => {
     expect(grounding.promo_price_display).toBeNull();
     expect(grounding.penawaran_diizinkan).toBe(false);
     expect(grounding.styles.map((s) => s.style)).toEqual(CAPTION_STYLES);
-    expect(grounding.channel_rule).toContain('MAKSIMAL 600 karakter');
+    expect(grounding.channel_rule).toContain('sekitar 150 karakter, MAKSIMAL 300 karakter');
   });
 
   it('allows offers and shows the promo price when one is given', () => {
