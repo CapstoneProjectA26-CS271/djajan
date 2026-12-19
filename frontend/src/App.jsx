@@ -3,7 +3,7 @@ import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useP
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, MapPin, UserRound } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, MapPin } from 'lucide-react'
 import { MOTION_OK, SmoothScroll } from './smooth-scroll'
 import { useLoad } from './use-load'
 import { track } from './tracking'
@@ -495,13 +495,10 @@ function PublicLayout() {
     <SmoothScroll>
       <div className="catalog-layout" id="top" ref={layoutRef}>
         <header className="catalog-header">
-          <div className="frame flex min-h-16 items-center justify-between">
+          <div className="frame flex min-h-16 items-center">
             {/* TODO(FS-2): pakai logo resmi setelah ada izin owner; sementara wordmark teks. */}
             <Link className="catalog-wordmark" to="/">
               DJAJAN<span aria-hidden="true">.</span>
-            </Link>
-            <Link className="catalog-icon-link" to="/admin/login" aria-label="Login Admin" title="Login Admin">
-              <UserRound size={19} strokeWidth={2.25} aria-hidden="true" />
             </Link>
           </div>
         </header>
@@ -533,13 +530,14 @@ function PublicLayout() {
             </div>
           </div>
           <div className="frame footer-bottom-bar">
-            <p className="inline-flex items-center gap-1.5 font-semibold">
+            <p className="mr-auto inline-flex items-center gap-1.5 font-semibold">
               <MapPin size={15} strokeWidth={2.5} className="text-accent" aria-hidden="true" />
               Surabaya · Sejak 2020
             </p>
             <a href="#top" className="inline-flex items-center gap-1 font-bold text-accent hover:underline underline-offset-4">
               Ke atas <ArrowUp size={15} strokeWidth={2.5} aria-hidden="true" />
             </a>
+            <Link className="footer-owner-link" to="/admin/login">Panel owner</Link>
           </div>
         </footer>
       </div>
