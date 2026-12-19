@@ -66,11 +66,11 @@ describe('checkCaptionText', () => {
   });
 
   it('rejects a caption over the channel limit', () => {
-    expect(checkCaptionText(`${GOOD} ${'a'.repeat(600)}`, instagram).join()).toContain('maksimal 600 karakter');
+    expect(checkCaptionText(`${GOOD} ${'a'.repeat(300)}`, instagram).join()).toContain('maksimal 300 karakter');
   });
 
   it('counts an emoji as one character', () => {
-    const text = `Signature Mac Rp25.000 ${'🧀'.repeat(570)}`;
+    const text = `Signature Mac Rp25.000 ${'🧀'.repeat(270)}`;
     expect(checkCaptionText(text, instagram)).toEqual([]);
   });
 

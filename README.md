@@ -173,6 +173,18 @@ docker compose down                 # hentikan database (data tetap tersimpan di
 Linter: frontend memakai [OxLint](https://oxc.rs/docs/guide/usage/linter). Backend nanti juga memakai OxLint
 agar aturan lint seragam.
 
+## Modul AI (Copywriting & Vision)
+
+### Permasalahan & Tujuan Model
+Owner UMKM Djajan sebelumnya menyusun caption promosi secara manual dan menyalin daftar menu dari foto/catatan satu per satu, yang memakan waktu serta berisiko memunculkan selisih harga. Modul AI menyelesaikan dua kebutuhan tersebut:
+- **AI Copywriting:** Menghasilkan 3 varian caption promosi (promo, *soft selling*, interaksi) yang terikat pada data menu dan harga resmi di database, dilengkapi *guardrail* anti-*prompt injection* serta mekanisme *fallback* otomatis saat layanan sibuk.
+- **AI Vision Menu Extraction:** Mengekstrak nama dan harga menu dari foto daftar menu menjadi draf siap koreksi di panel admin sebelum disimpan.
+
+### Sumber API, Dataset, dan Library
+- **Model & Provider API:** Google Gemini API (`gemini-3.5-flash-lite` untuk Copywriting & Vision) dan Groq API (`openai/gpt-oss-120b` sebagai cadangan Copywriting). Nama model dibaca dari environment (`GEMINI_MODEL`, `GROQ_MODEL`). Jika kedua layanan gagal, caption memakai template. Vision tidak memiliki model cadangan; admin dapat mencoba lagi.
+- **Dataset:** Data resmi 4 menu Djajan dari owner (nama, harga, deskripsi, contoh gaya bahasa) dan 20 kasus uji sintetik (`docs/eval/`) untuk evaluasi akurasi fakta serta ketahanan *prompt injection*.
+- **Library:** `sharp` (validasi serta kompresi gambar input sebelum dikirim ke model Vision). Gemini dan Groq dipanggil langsung lewat REST API dengan `fetch` bawaan Node.js, tanpa SDK tambahan.
+
 ## Dokumentasi
 
 | Dokumen | Isi |

@@ -81,5 +81,8 @@ export function buildTemplateCaption({ style, channel, name, price, promoPrice =
   if ([...full].length <= CHANNEL_GUIDE[channel].maxLength) return full;
 
   // Only reached with a very long menu name: keep the essentials.
-  return `${name} dari DJAJAN, ${priceText}. Pesan lewat WhatsApp atau klik tautan di bawah!`;
+  const short = `${name} dari DJAJAN, ${priceText}. Pesan lewat WhatsApp atau klik tautan di bawah!`;
+  if ([...short].length <= CHANNEL_GUIDE[channel].maxLength) return short;
+  // A 100-character name with a promo price on WhatsApp: the name and price are what must stay.
+  return `${name} dari DJAJAN, ${priceText}.`;
 }
